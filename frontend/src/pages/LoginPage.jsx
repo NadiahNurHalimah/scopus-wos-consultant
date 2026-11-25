@@ -160,7 +160,7 @@ export default function LoginPage() {
                 label={t('auth.email')}
                 value={form.email}
                 onChange={change}
-                placeholder="anda@email.com"
+                placeholder="anda@gmail.com"
                 autoComplete="email"
                 error={errors.email ? t(errors.email) : ''}
               />
@@ -225,7 +225,7 @@ export default function LoginPage() {
                 label={t('auth.email')}
                 value={resetForm.email}
                 onChange={changeReset}
-                placeholder="anda@email.com"
+                placeholder="anda@gmail.com"
                 autoComplete="email"
                 error={errors.email ? t(errors.email) : ''}
               />

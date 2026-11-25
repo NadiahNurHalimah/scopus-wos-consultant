@@ -208,7 +208,8 @@ async function listConsultations(req, res) {
     conditions.push('c.client_id = ?');
     params.push(userId);
   } else if (role === 'consultant') {
-    conditions.push('c.consultant_id = ?');
+    // Konsultan melihat konsultasi yang ditugaskan kepadanya ATAU konsultasi yang belum memiliki konsultan
+    conditions.push('(c.consultant_id = ? OR c.consultant_id IS NULL)');
     params.push(userId);
   }
   // admin: tanpa filter peran
@@ -254,7 +255,7 @@ async function getConsultationsSummary(req, res) {
     conditions.push('client_id = ?');
     params.push(userId);
   } else if (role === 'consultant') {
-    conditions.push('consultant_id = ?');
+    conditions.push('(consultant_id = ? OR consultant_id IS NULL)');
     params.push(userId);
   }
 

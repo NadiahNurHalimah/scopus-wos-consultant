@@ -47,8 +47,20 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  console.error('[SERVER ERROR]:', err);
+  const isDev = process.env.NODE_ENV !== 'production';
+  let message = 'Terjadi kesalahan pada server';
+  if (err.code === 'ECONNREFUSED') {
+    message = 'Gagal terhubung ke database MySQL. Pastikan service MySQL / XAMPP sudah aktif.';
+  } else if (err.code === 'ER_ACCESS_DENIED_ERROR') {
+    message = 'Akses database ditolak. Periksa DB_USER dan DB_PASSWORD pada file .env.';
+  } else if (err.code === 'ER_BAD_DB_ERROR') {
+    message = 'Database belum dibuat. Jalankan "npm run db:setup" di folder backend.';
+  }
+  res.status(500).json({
+    message,
+    ...(isDev && { error_detail: err.message, code: err.code }),
+  });
 });
 
 const PORT = process.env.PORT || 3000;

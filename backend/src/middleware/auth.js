@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const JWT_SECRET = process.env.JWT_SECRET || 'scientia_advantage_secure_jwt_token_key_2026_x89a0f';
 
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -9,7 +10,7 @@ function requireAuth(req, res, next) {
   }
 
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = jwt.verify(token, JWT_SECRET);
     next();
   } catch (err) {
     res.status(401).json({ message: 'Sesi tidak valid atau sudah berakhir' });

@@ -16,9 +16,9 @@ function validate(form) {
 }
 
 export default function RegisterPage() {
-  const { t }        = useTranslation();
+  const { t } = useTranslation();
   const { register } = useAuth();
-  const navigate     = useNavigate();
+  const navigate = useNavigate();
 
   const [form, setForm] = useState({ name: '', email: '', password: '', whatsapp: '', institution: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -81,14 +81,16 @@ export default function RegisterPage() {
               placeholder="Nama lengkap Anda"
               autoComplete="name"
               error={errors.name ? t(errors.name) : ''}
+              required
             />
             <Input
               id="email" name="email" type="email"
               label={t('auth.email')}
               value={form.email} onChange={change}
-              placeholder="anda@email.com"
+              placeholder="email anda@gmail.com"
               autoComplete="email"
               error={errors.email ? t(errors.email) : ''}
+              required
             />
             <Input
               id="password" name="password"
@@ -98,6 +100,7 @@ export default function RegisterPage() {
               placeholder="Min. 8 karakter"
               autoComplete="new-password"
               error={errors.password ? t(errors.password) : ''}
+              required
               rightElement={
                 <button
                   type="button"

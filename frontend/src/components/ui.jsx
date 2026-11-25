@@ -108,13 +108,20 @@ export function Button({ variant = 'primary', className = '', children, ...props
 }
 
 // Input
-export function Input({ label, id, error, className = '', rightElement, ...props }) {
+export function Input({ label, id, error, className = '', rightElement, required, ...props }) {
+  const isRequired = required || props.required;
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="label">{label}</label>}
+      {label && (
+        <label htmlFor={id} className="label flex items-center gap-1">
+          <span>{label}</span>
+          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+        </label>
+      )}
       <div className="relative flex items-center">
         <input
           id={id}
+          required={isRequired}
           className={`input ${rightElement ? 'pr-11' : ''} ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
           {...props}
         />
@@ -130,12 +137,19 @@ export function Input({ label, id, error, className = '', rightElement, ...props
 }
 
 // Select
-export function Select({ label, id, error, children, className = '', ...props }) {
+export function Select({ label, id, error, children, className = '', required, ...props }) {
+  const isRequired = required || props.required;
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="label">{label}</label>}
+      {label && (
+        <label htmlFor={id} className="label flex items-center gap-1">
+          <span>{label}</span>
+          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+        </label>
+      )}
       <select
         id={id}
+        required={isRequired}
         className={`input appearance-none ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
         {...props}
       >
@@ -147,12 +161,19 @@ export function Select({ label, id, error, children, className = '', ...props })
 }
 
 // Textarea
-export function Textarea({ label, id, error, className = '', ...props }) {
+export function Textarea({ label, id, error, className = '', required, ...props }) {
+  const isRequired = required || props.required;
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="label">{label}</label>}
+      {label && (
+        <label htmlFor={id} className="label flex items-center gap-1">
+          <span>{label}</span>
+          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+        </label>
+      )}
       <textarea
         id={id}
+        required={isRequired}
         className={`input resize-y min-h-[90px] ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
         {...props}
       />
