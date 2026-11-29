@@ -12,6 +12,7 @@ import RegisterPage           from './pages/RegisterPage';
 import DashboardPage          from './pages/DashboardPage';
 import ConsultationDetailPage from './pages/ConsultationDetailPage';
 import ProfilePage            from './pages/ProfilePage';
+import PlaceholderDashboardPage from './pages/PlaceholderDashboardPage';
 import NotFoundPage           from './pages/NotFoundPage';
 
 // ─── Guard: redirect ke /masuk jika belum login ───────────────────────────────
@@ -100,6 +101,30 @@ function AppRoutes() {
           </DashboardLayout>
         </PrivateRoute>
       } />
+      <Route path="/dashboard/pesan" element={
+        <PrivateRoute>
+          <DashboardLayout>
+            <PlaceholderDashboardPage type="messages" />
+          </DashboardLayout>
+        </PrivateRoute>
+      } />
+      <Route path="/dashboard/jadwal" element={
+        <PrivateRoute>
+          <DashboardLayout>
+            <PlaceholderDashboardPage type="schedule" />
+          </DashboardLayout>
+        </PrivateRoute>
+      } />
+      <Route path="/dashboard/pendapatan" element={
+        <PrivateRoute>
+          <DashboardLayout>
+            <PlaceholderDashboardPage type="earnings" />
+          </DashboardLayout>
+        </PrivateRoute>
+      } />
+      <Route path="/pesan" element={<Navigate to="/dashboard/pesan" replace />} />
+      <Route path="/jadwal" element={<Navigate to="/dashboard/jadwal" replace />} />
+      <Route path="/pendapatan" element={<Navigate to="/dashboard/pendapatan" replace />} />
 
       {/* 404 */}
       <Route path="*" element={

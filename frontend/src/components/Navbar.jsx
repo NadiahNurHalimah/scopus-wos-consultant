@@ -167,6 +167,56 @@ export default function Navbar() {
                 <span>{t('nav.home')}</span>
               </Link>
             )}
+
+            {/* Navigasi khusus role PEMBIMBING di samping Beranda */}
+            {isDashboard && user?.role === 'consultant' && (
+              <div className="hidden md:flex items-center gap-1 sm:gap-2 ml-1">
+                <Link
+                  to="/dashboard"
+                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/konsultasi')
+                      ? 'bg-gold/20 text-gold border border-gold/40'
+                      : 'text-white/80 hover:text-gold hover:bg-white/5'
+                  }`}
+                >
+                  <span>📋</span>
+                  <span>{t('nav.consultations')}</span>
+                </Link>
+                <Link
+                  to="/dashboard/pesan"
+                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    location.pathname === '/dashboard/pesan'
+                      ? 'bg-gold/20 text-gold border border-gold/40'
+                      : 'text-white/80 hover:text-gold hover:bg-white/5'
+                  }`}
+                >
+                  <span>💬</span>
+                  <span>{t('nav.messages')}</span>
+                </Link>
+                <Link
+                  to="/dashboard/jadwal"
+                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    location.pathname === '/dashboard/jadwal'
+                      ? 'bg-gold/20 text-gold border border-gold/40'
+                      : 'text-white/80 hover:text-gold hover:bg-white/5'
+                  }`}
+                >
+                  <span>🗓️</span>
+                  <span>{t('nav.schedule')}</span>
+                </Link>
+                <Link
+                  to="/dashboard/pendapatan"
+                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    location.pathname === '/dashboard/pendapatan'
+                      ? 'bg-gold/20 text-gold border border-gold/40'
+                      : 'text-white/80 hover:text-gold hover:bg-white/5'
+                  }`}
+                >
+                  <span>💰</span>
+                  <span>{t('nav.earnings')}</span>
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Desktop nav: hanya tampil saat di landing page (bukan dashboard) */}
@@ -412,6 +462,58 @@ export default function Navbar() {
             </div>
 
             {/* Menu landing page disembunyikan di dashboard */}
+            {isDashboard && user?.role === 'consultant' && (
+              <div className="space-y-1 py-1 px-3 border-b border-white/10 mb-2">
+                <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1">
+                  Menu Pembimbing
+                </p>
+                <Link
+                  to="/dashboard"
+                  onClick={() => setOpen(false)}
+                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
+                    location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/konsultasi')
+                      ? 'text-gold bg-white/10 font-bold'
+                      : 'text-white/80 hover:text-gold'
+                  }`}
+                >
+                  📋 {t('nav.consultations')}
+                </Link>
+                <Link
+                  to="/dashboard/pesan"
+                  onClick={() => setOpen(false)}
+                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
+                    location.pathname === '/dashboard/pesan'
+                      ? 'text-gold bg-white/10 font-bold'
+                      : 'text-white/80 hover:text-gold'
+                  }`}
+                >
+                  💬 {t('nav.messages')}
+                </Link>
+                <Link
+                  to="/dashboard/jadwal"
+                  onClick={() => setOpen(false)}
+                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
+                    location.pathname === '/dashboard/jadwal'
+                      ? 'text-gold bg-white/10 font-bold'
+                      : 'text-white/80 hover:text-gold'
+                  }`}
+                >
+                  🗓️ {t('nav.schedule')}
+                </Link>
+                <Link
+                  to="/dashboard/pendapatan"
+                  onClick={() => setOpen(false)}
+                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
+                    location.pathname === '/dashboard/pendapatan'
+                      ? 'text-gold bg-white/10 font-bold'
+                      : 'text-white/80 hover:text-gold'
+                  }`}
+                >
+                  💰 {t('nav.earnings')}
+                </Link>
+              </div>
+            )}
+
             {!isDashboard && (
               <>
                 {/* Mobile Layanan dropdown */}

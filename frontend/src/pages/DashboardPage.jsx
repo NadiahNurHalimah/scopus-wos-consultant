@@ -22,6 +22,7 @@ import {
   Textarea,
   Modal,
 } from '../components/ui';
+import ConsultantDashboardView from '../components/dashboard/ConsultantDashboardView';
 
 // ─── Status label helper ───────────────────────────────────────────────────────
 function useStatusLabel() {
@@ -1034,6 +1035,17 @@ export default function DashboardPage() {
       latestConsultation,
     };
   }, [allConsultations]);
+
+  // Render Khusus Role PEMBIMBING / KONSULTAN AKADEMIK
+  if (role === 'consultant') {
+    return (
+      <div className="min-h-screen bg-cream pt-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+          <ConsultantDashboardView user={user} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-cream pt-20">

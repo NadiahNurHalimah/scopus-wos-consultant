@@ -1,15 +1,29 @@
 import { SITE } from '../config/site';
+import { useAuth } from '../context/AuthContext';
 
 export default function WhatsAppButton() {
+  const { user } = useAuth();
+
+  // Untuk role pembimbing (konsultan), nomor WhatsApp mengarah ke admin dengan template pesan koordinasi
+  const isConsultant = user?.role === 'consultant';
+  const adminCleanNumber = (SITE.whatsapp || '6285791050694').replace(/\D/g, '');
+  const consultantMessage = encodeURIComponent(
+    `Halo Admin ${SITE.name}, saya pembimbing ${user?.name || ''}. Saya ingin berkoordinasi terkait konsultasi naskah.`
+  );
+
+  const href = isConsultant
+    ? `https://wa.me/${adminCleanNumber}?text=${consultantMessage}`
+    : SITE.whatsappLink;
+
   return (
     <a
-      href={SITE.whatsappLink}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       className="fixed bottom-6 right-6 z-50 bg-green-500 hover:bg-green-600 text-white
                  rounded-full w-14 h-14 flex items-center justify-center shadow-lg
                  transition-all duration-300 hover:scale-110 animate-pulse-slow"
-      aria-label="Chat WhatsApp"
+      aria-label="Chat WhatsApp Admin"
     >
       {/* WhatsApp SVG icon */}
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7">

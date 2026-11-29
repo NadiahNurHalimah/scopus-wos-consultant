@@ -8,6 +8,9 @@ const {
   getConsultation,
   assignConsultant,
   updateStatus,
+  submitManuscriptReview,
+  submitConsultationRating,
+  downloadReviewAttachment,
 } = require('../controllers/consultationController');
 const { handleUpload, uploadManuscript } = require('../controllers/manuscriptController');
 const { handleProofUpload, uploadPaymentProof } = require('../controllers/paymentController');
@@ -59,6 +62,30 @@ router.post(
   requireRole('client', 'consultant', 'admin'),
   handleUpload,
   uploadManuscript
+);
+
+// POST /api/consultations/:id/reviews – konsultan dan admin kirim review terstruktur naskah
+router.post(
+  '/:id/reviews',
+  requireAuth,
+  requireRole('consultant', 'admin'),
+  handleUpload,
+  submitManuscriptReview
+);
+
+// POST /api/consultations/:id/ratings – klien memberikan rating/ulasan setelah status selesai
+router.post(
+  '/:id/ratings',
+  requireAuth,
+  requireRole('client'),
+  submitConsultationRating
+);
+
+// GET /api/consultations/reviews/:reviewId/attachment – unduh file lampiran review
+router.get(
+  '/reviews/:reviewId/attachment',
+  requireAuth,
+  downloadReviewAttachment
 );
 
 // POST /api/consultations/:id/payments/proof – klien pemilik unggah bukti transfer

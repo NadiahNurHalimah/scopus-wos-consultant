@@ -111,6 +111,32 @@ async function uploadManuscript(req, res) {
     return res.status(403).json({ message: 'Konsultasi ini tidak ditugaskan kepada Anda' });
   }
 
+  // Validasi status konsultasi (Bug 1 & Aturan Aksi)
+  if (consultation.status === 'cancelled') {
+    return res.status(422).json({
+      message: 'Konsultasi ini sudah dibatalkan. Tidak dapat mengunggah naskah.',
+    });
+  }
+
+  if (role === 'client' && consultation.status !== 'in_progress') {
+    return res.status(422).json({
+      message: 'Unggah naskah atau revisi baru hanya dapat dilakukan saat konsultasi berstatus Berjalan.',
+    });
+  }
+
+  if (consultation.status === 'completed' && role === 'client') {
+    return res.status(422).json({
+      message: 'Konsultasi telah selesai. Klien tidak dapat mengunggah naskah baru.',
+    });
+  }
+
+  // Ambil parameter tambahan (catatan perubahan & tipe file)
+  const { change_summary, file_type } = req.body || {};
+  const validFileType = ['manuscript', 'final_deliverable'].includes(file_type) ? file_type : 'manuscript';
+
+  // Sanitasi nama file asli
+  const sanitizedOriginalName = path.basename(req.file.originalname).replace(/[^a-zA-Z0-9._\-\s()]/g, '_');
+
   // Simpan buffer ke file sementara untuk pemeriksaan magic bytes
   const tmpName = `tmp_${crypto.randomBytes(8).toString('hex')}`;
   const tmpPath = path.join(UPLOAD_DIR, tmpName);
@@ -148,15 +174,17 @@ async function uploadManuscript(req, res) {
   const storedRelative = path.join('uploads', 'manuscripts', finalName);
   const [result] = await pool.query(
     `INSERT INTO manuscripts
-       (consultation_id, version, original_name, stored_path, mime_type, size_bytes, uploaded_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (consultation_id, version, original_name, stored_path, mime_type, size_bytes, status, change_summary, file_type, uploaded_by)
+     VALUES (?, ?, ?, ?, ?, ?, 'waiting_review', ?, ?, ?)`,
     [
       consultationId,
       nextVersion,
-      req.file.originalname,
+      sanitizedOriginalName,
       storedRelative,
       mime,
       req.file.size,
+      change_summary ? String(change_summary).trim() : null,
+      validFileType,
       userId,
     ]
   );

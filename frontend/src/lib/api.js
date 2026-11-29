@@ -131,6 +131,12 @@ export const consultations = {
     request(`/consultations/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
   uploadManuscript: (id, formData) =>
     request(`/consultations/${id}/manuscripts`, { method: 'POST', body: formData }),
+  submitReview: (id, formData) =>
+    request(`/consultations/${id}/reviews`, { method: 'POST', body: formData }),
+  downloadReviewAttachment: (reviewId) =>
+    requestBlob(`/consultations/reviews/${reviewId}/attachment`),
+  submitRating: (id, body) =>
+    request(`/consultations/${id}/ratings`, { method: 'POST', body: JSON.stringify(body) }),
 };
 
 // ─── Payments ─────────────────────────────────────────────────────────────────

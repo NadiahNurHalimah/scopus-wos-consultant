@@ -1,3 +1,6 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const pool = require('../config/db');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -61,11 +64,10 @@ async function generateUniqueCode(conn) {
  * Key = status saat ini, value = array status tujuan yang valid.
  */
 const TRANSITIONS = {
-  submitted: ['awaiting_payment', 'cancelled'],
-  awaiting_payment: ['in_review', 'cancelled'],
-  in_review: ['in_progress', 'cancelled'],
-  in_progress: ['revision', 'completed'],
-  revision: ['in_progress', 'completed'],
+  submitted: ['in_review', 'cancelled'],
+  in_review: ['awaiting_payment', 'in_progress', 'cancelled'],
+  awaiting_payment: ['in_progress', 'cancelled'],
+  in_progress: ['completed', 'cancelled'],
   completed: [],
   cancelled: [],
 };
@@ -184,8 +186,10 @@ async function listConsultations(req, res) {
   const { status, q } = req.query;
 
   let sql = `
-    SELECT c.id, c.code, c.manuscript_title, c.field, c.target_index, c.target_quartile,
-           c.status, c.created_at, c.updated_at,
+    SELECT c.id, c.code, c.service_id, c.client_id, c.consultant_id,
+           c.manuscript_title, c.field, c.target_index, c.target_quartile,
+           c.status, c.deadline, c.rejection_reason, c.created_at, c.updated_at,
+           COALESCE(c.deadline, DATE_ADD(c.created_at, INTERVAL 7 DAY)) AS estimated_deadline,
            s.name_id AS service_name_id, s.name_en AS service_name_en,
            u_client.name AS client_name,
            u_consultant.name AS consultant_name,
@@ -329,13 +333,17 @@ async function getConsultation(req, res) {
   if (role === 'client' && c.client_id !== userId) {
     return res.status(403).json({ message: 'Anda tidak memiliki akses ke konsultasi ini' });
   }
-  if (role === 'consultant' && c.consultant_id !== userId) {
-    return res.status(403).json({ message: 'Konsultasi ini tidak ditugaskan kepada Anda' });
+  if (role === 'consultant') {
+    const isAssigned = c.consultant_id === userId;
+    const isUnassignedSubmitted = c.consultant_id === null && c.status === 'submitted';
+    if (!isAssigned && !isUnassignedSubmitted) {
+      return res.status(403).json({ message: 'Anda tidak memiliki akses ke konsultasi ini' });
+    }
   }
 
-  // 1. Daftar naskah (id, versi, nama file asli, pengunggah dan perannya, tanggal)
+  // 1. Daftar naskah (id, versi, nama file asli, status review naskah, catatan revisi, pengunggah)
   const [manuscripts] = await pool.query(
-    `SELECT m.id, m.version, m.original_name, m.size_bytes, m.mime_type, m.created_at,
+    `SELECT m.id, m.version, m.original_name, m.size_bytes, m.mime_type, m.status, m.change_summary, m.file_type, m.created_at,
             u.id AS uploader_id, u.name AS uploader_name, u.role AS uploader_role
        FROM manuscripts m
        JOIN users u ON u.id = m.uploaded_by
@@ -344,9 +352,9 @@ async function getConsultation(req, res) {
     [consultationId]
   );
 
-  // 2. Riwayat status dari consultation_status_logs (status lama, baru, pelaku, waktu)
+  // 2. Riwayat status dari consultation_status_logs (status lama, baru, catatan alasan, pelaku, waktu)
   const [statusLogs] = await pool.query(
-    `SELECT l.id, l.old_status, l.new_status, l.created_at,
+    `SELECT l.id, l.old_status, l.new_status, l.notes, l.created_at,
             u.id AS changer_id, u.name AS changer_name, u.role AS changer_role
        FROM consultation_status_logs l
        LEFT JOIN users u ON u.id = l.changed_by
@@ -376,20 +384,59 @@ async function getConsultation(req, res) {
   );
   const unreadCount = Number(unreadRows[0]?.count || 0);
 
-  // Tambahkan field tanpa menghapus field lama
+  // 5. Review terstruktur dari pembimbing
+  const [reviews] = await pool.query(
+    `SELECT r.*, u.name AS reviewer_name, u.role AS reviewer_role
+       FROM manuscript_reviews r
+       JOIN users u ON u.id = r.reviewer_id
+      WHERE r.consultation_id = ?
+      ORDER BY r.created_at ASC`,
+    [consultationId]
+  );
+
+  // 6. Ulasan / rating klien (jika ada)
+  const [ratingRows] = await pool.query(
+    `SELECT r.*, u.name AS client_name
+       FROM consultation_ratings r
+       JOIN users u ON u.id = r.client_id
+      WHERE r.consultation_id = ?
+      LIMIT 1`,
+    [consultationId]
+  );
+  const rating = ratingRows.length > 0 ? ratingRows[0] : null;
+
+  // Privacy filtering: Pembimbing hanya melihat status pembayaran (Lunas/Belum), tanpa nominal rupiah klien
+  let filteredPaymentSummary = null;
+  let filteredLatestPayment = null;
+  if (latestPayment) {
+    if (role === 'consultant') {
+      filteredPaymentSummary = {
+        status: latestPayment.status,
+        is_paid: latestPayment.status === 'paid',
+      };
+      filteredLatestPayment = {
+        status: latestPayment.status,
+        is_paid: latestPayment.status === 'paid',
+      };
+    } else {
+      filteredPaymentSummary = {
+        status: latestPayment.status,
+        total: latestPayment.amount,
+        base_amount: latestPayment.base_amount,
+        unique_code: latestPayment.unique_code,
+      };
+      filteredLatestPayment = latestPayment;
+    }
+  }
+
   const responseData = {
     ...c,
     manuscripts,
     status_logs: statusLogs,
-    latest_payment: latestPayment,
-    payment_summary: latestPayment
-      ? {
-          status: latestPayment.status,
-          total: latestPayment.amount,
-          base_amount: latestPayment.base_amount,
-          unique_code: latestPayment.unique_code,
-        }
-      : null,
+    reviews,
+    rating,
+    latest_payment: filteredLatestPayment,
+    payment_summary: filteredPaymentSummary,
     unread_count: unreadCount,
   };
 
@@ -468,15 +515,23 @@ async function updateStatus(req, res) {
     if (consultation.client_id !== userId) {
       return res.status(403).json({ message: 'Anda tidak memiliki akses ke konsultasi ini' });
     }
-    const noCancel = ['in_progress', 'revision', 'completed', 'cancelled'];
+    const noCancel = ['in_progress', 'completed', 'cancelled'];
     if (noCancel.includes(consultation.status)) {
       return res
         .status(422)
         .json({ message: 'Konsultasi tidak dapat dibatalkan pada status ini' });
     }
+    if (!notes || String(notes).trim().length < 3) {
+      return res.status(400).json({ message: 'Alasan pembatalan wajib diisi (minimal 3 karakter)' });
+    }
   } else if (role === 'consultant') {
-    if (consultation.consultant_id !== userId) {
+    const isAssigned = consultation.consultant_id === userId;
+    const isUnassignedSubmitted = consultation.consultant_id === null && consultation.status === 'submitted';
+    if (!isAssigned && !isUnassignedSubmitted) {
       return res.status(403).json({ message: 'Konsultasi ini tidak ditugaskan kepada Anda' });
+    }
+    if (newStatus === 'cancelled' && (!notes || String(notes).trim().length < 3)) {
+      return res.status(400).json({ message: 'Alasan penolakan / pembatalan wajib diisi' });
     }
   }
   // Admin: akses penuh
@@ -495,8 +550,16 @@ async function updateStatus(req, res) {
 
     const updateFields = ['status = ?', 'updated_at = NOW()'];
     const updateParams = [newStatus];
-    if (notes) {
-      // notes dapat disimpan bila diperlukan di masa mendatang
+
+    // Jika konsultan menerima konsultasi yang belum di-assign (consultant_id IS NULL):
+    if (role === 'consultant' && !consultation.consultant_id && (newStatus === 'in_review' || newStatus === 'in_progress')) {
+      updateFields.push('consultant_id = ?');
+      updateParams.push(userId);
+    }
+
+    if (newStatus === 'cancelled') {
+      updateFields.push('rejection_reason = ?');
+      updateParams.push(String(notes || '').trim());
     }
     updateParams.push(req.params.id);
 
@@ -506,9 +569,9 @@ async function updateStatus(req, res) {
     );
 
     await conn.query(
-      `INSERT INTO consultation_status_logs (consultation_id, old_status, new_status, changed_by)
-       VALUES (?, ?, ?, ?)`,
-      [req.params.id, consultation.status, newStatus, userId]
+      `INSERT INTO consultation_status_logs (consultation_id, old_status, new_status, notes, changed_by)
+       VALUES (?, ?, ?, ?, ?)`,
+      [req.params.id, consultation.status, newStatus, notes ? String(notes).trim() : null, userId]
     );
 
     await conn.commit();
@@ -526,6 +589,165 @@ async function updateStatus(req, res) {
   }
 }
 
+/**
+ * POST /api/consultations/:id/reviews
+ * Konsultan mengirimkan form review terstruktur per versi naskah.
+ */
+async function submitManuscriptReview(req, res) {
+  const { role, id: userId } = req.user;
+  const consultationId = req.params.id;
+  const { manuscript_id, summary, improvement_points, journal_recommendations, verdict } = req.body || {};
+
+  if (!manuscript_id || !summary || String(summary).trim().length < 5) {
+    return res.status(400).json({ message: 'Pilih naskah dan isi ringkasan review (minimal 5 karakter)' });
+  }
+
+  const validVerdicts = ['reviewed', 'revision_needed', 'approved'];
+  const finalVerdict = validVerdicts.includes(verdict) ? verdict : 'reviewed';
+
+  const [cRows] = await pool.query('SELECT * FROM consultations WHERE id = ?', [consultationId]);
+  if (cRows.length === 0) return res.status(404).json({ message: 'Konsultasi tidak ditemukan' });
+  const consultation = cRows[0];
+
+  if (role === 'consultant' && consultation.consultant_id !== userId) {
+    return res.status(403).json({ message: 'Konsultasi ini tidak ditugaskan kepada Anda' });
+  }
+
+  if (['cancelled', 'completed'].includes(consultation.status)) {
+    return res.status(422).json({
+      message: `Konsultasi telah ${consultation.status === 'cancelled' ? 'dibatalkan' : 'selesai'}. Tidak dapat mengirim review.`
+    });
+  }
+
+  let attachmentPath = null;
+  let attachmentName = null;
+  if (req.file) {
+    attachmentName = path.basename(req.file.originalname).replace(/[^a-zA-Z0-9._\-\s()]/g, '_');
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const finalName = `review_${consultationId}_m${manuscript_id}_${crypto.randomBytes(6).toString('hex')}${ext}`;
+    const destDir = path.join(__dirname, '..', '..', 'uploads', 'reviews');
+    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+    const finalPath = path.join(destDir, finalName);
+    fs.writeFileSync(finalPath, req.file.buffer);
+    attachmentPath = path.join('uploads', 'reviews', finalName);
+  }
+
+  const [result] = await pool.query(
+    `INSERT INTO manuscript_reviews
+       (consultation_id, manuscript_id, reviewer_id, summary, improvement_points, journal_recommendations, attachment_path, attachment_name, verdict)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      consultationId,
+      manuscript_id,
+      userId,
+      String(summary).trim(),
+      improvement_points ? String(improvement_points).trim() : null,
+      journal_recommendations ? String(journal_recommendations).trim() : null,
+      attachmentPath,
+      attachmentName,
+      finalVerdict,
+    ]
+  );
+
+  // Perbarui status naskah terkait
+  await pool.query('UPDATE manuscripts SET status = ? WHERE id = ?', [finalVerdict, manuscript_id]);
+
+  const [createdRows] = await pool.query(
+    `SELECT r.*, u.name AS reviewer_name, u.role AS reviewer_role
+       FROM manuscript_reviews r
+       JOIN users u ON u.id = r.reviewer_id
+      WHERE r.id = ?`,
+    [result.insertId]
+  );
+
+  return res.status(201).json({ message: 'Review naskah berhasil dikirim', data: createdRows[0] });
+}
+
+/**
+ * POST /api/consultations/:id/ratings
+ * Klien memberikan ulasan & rating bintang (1-5) saat konsultasi telah berstatus Selesai.
+ */
+async function submitConsultationRating(req, res) {
+  const { role, id: userId } = req.user;
+  const consultationId = req.params.id;
+  const { rating, comment } = req.body || {};
+
+  const numRating = Number(rating);
+  if (!numRating || numRating < 1 || numRating > 5) {
+    return res.status(400).json({ message: 'Rating harus antara 1 sampai 5 bintang' });
+  }
+
+  const [cRows] = await pool.query('SELECT * FROM consultations WHERE id = ?', [consultationId]);
+  if (cRows.length === 0) return res.status(404).json({ message: 'Konsultasi tidak ditemukan' });
+  const consultation = cRows[0];
+
+  if (role !== 'client' || consultation.client_id !== userId) {
+    return res.status(403).json({ message: 'Hanya klien pemilik yang dapat memberikan ulasan' });
+  }
+
+  if (consultation.status !== 'completed') {
+    return res.status(422).json({ message: 'Ulasan hanya dapat diberikan setelah konsultasi berstatus Selesai' });
+  }
+
+  // Cek apakah sudah pernah mengulas
+  const [existing] = await pool.query('SELECT id FROM consultation_ratings WHERE consultation_id = ?', [consultationId]);
+  if (existing.length > 0) {
+    return res.status(422).json({ message: 'Anda sudah pernah memberikan ulasan untuk konsultasi ini' });
+  }
+
+  await pool.query(
+    `INSERT INTO consultation_ratings (consultation_id, client_id, rating, comment)
+     VALUES (?, ?, ?, ?)`,
+    [consultationId, userId, numRating, comment ? String(comment).trim() : null]
+  );
+
+  const [rows] = await pool.query('SELECT * FROM consultation_ratings WHERE consultation_id = ?', [consultationId]);
+  return res.status(201).json({ message: 'Terima kasih atas ulasan dan penilaian Anda!', data: rows[0] });
+}
+
+/**
+ * GET /api/consultations/reviews/:reviewId/attachment
+ * Unduh file lampiran review (anotasi/catatan).
+ */
+async function downloadReviewAttachment(req, res) {
+  const { role, id: userId } = req.user;
+  const { reviewId } = req.params;
+
+  const [rRows] = await pool.query(
+    `SELECT r.*, c.client_id, c.consultant_id
+       FROM manuscript_reviews r
+       JOIN consultations c ON c.id = r.consultation_id
+      WHERE r.id = ?`,
+    [reviewId]
+  );
+  if (rRows.length === 0) {
+    return res.status(404).json({ message: 'Review tidak ditemukan' });
+  }
+  const review = rRows[0];
+  if (!review.attachment_path) {
+    return res.status(404).json({ message: 'Lampiran tidak ditemukan' });
+  }
+
+  if (role === 'client' && review.client_id !== userId) {
+    return res.status(403).json({ message: 'Anda tidak memiliki akses ke lampiran ini' });
+  }
+  if (role === 'consultant' && review.consultant_id !== userId) {
+    return res.status(403).json({ message: 'Konsultasi ini tidak ditugaskan kepada Anda' });
+  }
+
+  const absolutePath = path.join(__dirname, '..', '..', review.attachment_path);
+  if (!fs.existsSync(absolutePath)) {
+    return res.status(404).json({ message: 'File tidak ditemukan di server' });
+  }
+
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${encodeURIComponent(review.attachment_name || 'lampiran_review')}"`
+  );
+  res.sendFile(absolutePath);
+}
+
 module.exports = {
   createConsultation,
   listConsultations,
@@ -533,4 +755,7 @@ module.exports = {
   getConsultation,
   assignConsultant,
   updateStatus,
+  submitManuscriptReview,
+  submitConsultationRating,
+  downloadReviewAttachment,
 };

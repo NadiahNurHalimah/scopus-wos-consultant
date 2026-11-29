@@ -131,6 +131,13 @@ async function sendMessage(req, res) {
     return res.status(access.error.status).json({ message: access.error.message });
   }
 
+  // Bug 1: Saat status Dibatalkan atau Selesai, chat harus nonaktif
+  if (['cancelled', 'completed'].includes(access.consultation.status)) {
+    return res.status(422).json({
+      message: `Konsultasi ini telah ${access.consultation.status === 'cancelled' ? 'dibatalkan' : 'selesai'}. Diskusi/chat telah dinonaktifkan.`
+    });
+  }
+
   if (req.user.role === 'owner') {
     return res.status(403).json({ message: 'Akun Owner hanya memiliki akses pemantauan dan tidak dapat mengirim pesan' });
   }
