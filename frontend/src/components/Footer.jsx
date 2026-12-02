@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import { SITE } from '../config/site';
 
 export default function Footer() {
@@ -14,7 +14,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="bg-navy text-white">
+    <footer className="bg-navy text-white border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10">
           {/* Brand */}
@@ -22,23 +22,27 @@ export default function Footer() {
             <div className="flex items-center gap-3 mb-4">
               <img src="/logo.png" alt={SITE.name} className="h-11 w-11 rounded-lg bg-white p-1 object-contain shadow-sm" />
               <div>
-                <p className="font-heading font-bold text-white">Scientia Advantage</p>
-                <p className="text-gold text-xs">Publication Consultancy</p>
+                <p className="font-heading font-bold text-white">{SITE.name}</p>
+                <p className="text-teal-light text-xs font-medium">{SITE.tagline}</p>
               </div>
             </div>
-            <p className="text-white/60 text-sm leading-relaxed">{t('footer.tagline')}</p>
+            <p className="text-white/80 text-sm leading-relaxed">{t('footer.tagline')}</p>
           </div>
 
           {/* Links */}
           <div>
-            <h3 className="font-heading font-semibold text-gold mb-4 text-sm uppercase tracking-wider">
+            <h3 className="font-heading font-semibold text-teal-light mb-4 text-xs uppercase tracking-wider">
               {t('footer.links')}
             </h3>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {links.map((l) => (
                 <li key={l.href}>
-                  <a href={l.href} className="text-white/60 hover:text-gold text-sm transition-colors">
-                    {l.label}
+                  <a
+                    href={l.href}
+                    className="text-white/80 hover:text-teal-light text-sm transition-colors duration-150 inline-flex items-center gap-1.5"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal" aria-hidden="true" />
+                    <span>{l.label}</span>
                   </a>
                 </li>
               ))}
@@ -47,28 +51,32 @@ export default function Footer() {
 
           {/* Contact */}
           <div>
-            <h3 className="font-heading font-semibold text-gold mb-4 text-sm uppercase tracking-wider">
+            <h3 className="font-heading font-semibold text-teal-light mb-4 text-xs uppercase tracking-wider">
               {t('contact.title')}
             </h3>
-            <ul className="space-y-3 text-sm text-white/60">
-              <li className="flex gap-2">
-                <span>📍</span>
+            <ul className="space-y-3 text-sm text-white/80">
+              <li className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-teal mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{SITE.address.street}, {SITE.address.city}</span>
               </li>
-              <li className="flex gap-2">
-                <span>📱</span>
-                <a href={SITE.whatsappLink} className="hover:text-gold transition-colors">{SITE.phone}</a>
+              <li className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-teal shrink-0" aria-hidden="true" />
+                <a href={SITE.whatsappLink} className="hover:text-teal-light transition-colors duration-150">
+                  {SITE.phone}
+                </a>
               </li>
-              <li className="flex gap-2">
-                <span>✉️</span>
-                <a href={`mailto:${SITE.email}`} className="hover:text-gold transition-colors">{SITE.email}</a>
+              <li className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-teal shrink-0" aria-hidden="true" />
+                <a href={`mailto:${SITE.email}`} className="hover:text-teal-light transition-colors duration-150 break-all">
+                  {SITE.email}
+                </a>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-white/10 mt-10 pt-6 text-center">
-          <p className="text-white/40 text-xs">
+        <div className="border-t border-white/15 mt-10 pt-6 text-center">
+          <p className="text-white/75 text-xs">
             {t('footer.copyright', { year })}
           </p>
         </div>

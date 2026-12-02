@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { auth as authApi, ApiError } from '../lib/api';
 import { Input, Button, Spinner } from '../components/ui';
 
@@ -17,6 +19,7 @@ function validate(form) {
 export default function LoginPage() {
   const { t }      = useTranslation();
   const { login }  = useAuth();
+  const toast      = useToast();
   const navigate   = useNavigate();
 
   // Mode: 'login' | 'forgot' | 'reset'
@@ -24,12 +27,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
-  const [form, setForm]         = useState({ email: '', password: '' });
+  const [form, setForm]           = useState({ email: '', password: '' });
   const [resetForm, setResetForm] = useState({ email: '', code: '', new_password: '' });
-  const [errors, setErrors]     = useState({});
-  const [apiErr, setApiErr]     = useState('');
+  const [errors, setErrors]       = useState({});
+  const [apiErr, setApiErr]       = useState('');
   const [apiSuccess, setApiSuccess] = useState('');
-  const [loading, setLoading]   = useState(false);
+  const [loading, setLoading]     = useState(false);
 
   function change(e) {
     const { name, value } = e.target;
@@ -58,7 +61,9 @@ export default function LoginPage() {
       await login(form.email.trim().toLowerCase(), form.password);
       navigate('/dashboard');
     } catch (err) {
-      setApiErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setApiErr(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -80,10 +85,14 @@ export default function LoginPage() {
     setApiSuccess('');
     try {
       const res = await authApi.forgotPassword({ email: resetForm.email.trim().toLowerCase() });
-      setApiSuccess(res.message || t('auth.code_sent_info'));
+      const info = res.message || t('auth.code_sent_info');
+      setApiSuccess(info);
+      toast.success(info);
       setViewMode('reset');
     } catch (err) {
-      setApiErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setApiErr(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -111,43 +120,46 @@ export default function LoginPage() {
         new_password: resetForm.new_password,
       });
       setApiSuccess(res.message);
+      toast.success(res.message);
       // Pindah kembali ke login
       setTimeout(() => {
         setForm({ email: resetForm.email, password: '' });
         setViewMode('login');
       }, 1500);
     } catch (err) {
-      setApiErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setApiErr(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-20">
+    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-24">
       <div className="w-full max-w-md">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <Link to="/">
-            <img src="/logo.png" alt="Scientia Advantage" className="h-24 w-auto object-contain mx-auto mb-4" />
+        <div className="text-center mb-7">
+          <Link to="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-xl">
+            <img src="/logo.png" alt="Scientia Advantage" className="h-20 w-auto object-contain mx-auto mb-4" />
           </Link>
-          <h1 className="font-heading font-bold text-2xl text-navy">
+          <h1 className="font-heading font-bold text-2xl text-navy tracking-tight">
             {viewMode === 'login' ? t('auth.login_title') : t('auth.forgot_password_title')}
           </h1>
-          <p className="text-gray-500 text-sm mt-1">
+          <p className="text-slate-600 text-sm mt-1">
             {viewMode === 'login' ? t('auth.login_subtitle') : t('auth.forgot_password_subtitle')}
           </p>
         </div>
 
-        <div className="card shadow-xl border border-gray-100">
+        <div className="card shadow-lg border border-slate-200/80 border-t-4 border-t-teal">
           {apiErr && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+            <div role="alert" className="mb-4 bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 text-sm font-medium">
               {apiErr}
             </div>
           )}
 
           {apiSuccess && (
-            <div className="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">
+            <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-4 py-3 text-sm font-medium">
               {apiSuccess}
             </div>
           )}
@@ -178,41 +190,38 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="text-gray-400 hover:text-navy transition-colors focus:outline-none p-1"
+                      className="text-slate-500 hover:text-navy transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded p-1"
                       aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                     >
-                      {showPassword ? (
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                        </svg>
-                      ) : (
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                      )}
+                      {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   }
                 />
-                <div className="text-right mt-1.5">
+                <div className="text-right mt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setResetForm((f) => ({ ...f, email: form.email }));
                       setApiErr('');
                       setApiSuccess('');
+                      setErrors({});
                       setViewMode('forgot');
                     }}
-                    className="text-xs text-navy/70 hover:text-gold transition-colors font-medium"
+                    className="text-xs text-teal-dark hover:text-navy hover:underline underline-offset-2 transition-colors duration-150 font-semibold"
                   >
                     {t('auth.forgot_password')}
                   </button>
                 </div>
               </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+              <Button type="submit" variant="gold" className="w-full" disabled={loading} aria-busy={loading}>
                 {loading ? (
-                  <><Spinner size="sm" />{t('auth.logging_in')}</>
-                ) : t('auth.login_btn')}
+                  <>
+                    <Spinner size="sm" />
+                    <span>{t('auth.logging_in')}</span>
+                  </>
+                ) : (
+                  t('auth.login_btn')
+                )}
               </Button>
             </form>
           )}
@@ -229,10 +238,15 @@ export default function LoginPage() {
                 autoComplete="email"
                 error={errors.email ? t(errors.email) : ''}
               />
-              <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+              <Button type="submit" variant="gold" className="w-full" disabled={loading} aria-busy={loading}>
                 {loading ? (
-                  <><Spinner size="sm" />{t('auth.sending_code')}</>
-                ) : t('auth.send_code')}
+                  <>
+                    <Spinner size="sm" />
+                    <span>{t('auth.sending_code')}</span>
+                  </>
+                ) : (
+                  t('auth.send_code')
+                )}
               </Button>
               <div className="text-center pt-2">
                 <button
@@ -240,11 +254,13 @@ export default function LoginPage() {
                   onClick={() => {
                     setApiErr('');
                     setApiSuccess('');
+                    setErrors({});
                     setViewMode('login');
                   }}
-                  className="text-sm text-navy hover:text-gold font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 text-sm text-teal-dark hover:text-navy font-semibold transition-colors duration-150"
                 >
-                  &larr; {t('auth.back_to_login')}
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>{t('auth.back_to_login')}</span>
                 </button>
               </div>
             </form>
@@ -274,33 +290,29 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="text-gray-400 hover:text-navy transition-colors focus:outline-none p-1"
+                    className="text-slate-500 hover:text-navy transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded p-1"
                     aria-label={showNewPassword ? 'Sembunyikan password' : 'Lihat password'}
                   >
-                    {showNewPassword ? (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
+                    {showNewPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 }
               />
-              <Button type="submit" variant="primary" className="w-full !mt-5" disabled={loading}>
+              <Button type="submit" variant="gold" className="w-full !mt-5" disabled={loading} aria-busy={loading}>
                 {loading ? (
-                  <><Spinner size="sm" />{t('auth.resetting_password')}</>
-                ) : t('auth.reset_password_btn')}
+                  <>
+                    <Spinner size="sm" />
+                    <span>{t('auth.resetting_password')}</span>
+                  </>
+                ) : (
+                  t('auth.reset_password_btn')
+                )}
               </Button>
               <div className="flex justify-between items-center pt-2 text-xs">
                 <button
                   type="button"
                   onClick={submitRequestCode}
                   disabled={loading}
-                  className="text-navy/70 hover:text-gold font-medium transition-colors"
+                  className="text-teal-dark hover:text-navy font-semibold transition-colors duration-150"
                 >
                   {t('auth.send_code')} ulang
                 </button>
@@ -309,20 +321,22 @@ export default function LoginPage() {
                   onClick={() => {
                     setApiErr('');
                     setApiSuccess('');
+                    setErrors({});
                     setViewMode('login');
                   }}
-                  className="text-navy hover:text-gold font-medium transition-colors"
+                  className="inline-flex items-center gap-1 text-navy hover:text-teal-dark font-semibold transition-colors duration-150"
                 >
-                  &larr; {t('auth.back_to_login')}
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('auth.back_to_login')}</span>
                 </button>
               </div>
             </form>
           )}
 
           {viewMode === 'login' && (
-            <p className="text-center text-sm text-gray-500 mt-5">
+            <p className="text-center text-sm text-slate-600 mt-5">
               {t('auth.no_account')}{' '}
-              <Link to="/daftar" className="text-navy font-semibold hover:text-gold transition-colors">
+              <Link to="/daftar" className="text-teal-dark font-semibold hover:text-navy hover:underline underline-offset-2 transition-colors duration-150">
                 {t('nav.register')}
               </Link>
             </p>

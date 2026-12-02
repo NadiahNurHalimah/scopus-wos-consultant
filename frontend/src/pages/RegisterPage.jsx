@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { ApiError } from '../lib/api';
 import { Input, Button, Spinner } from '../components/ui';
 
@@ -18,7 +20,12 @@ function validate(form) {
 export default function RegisterPage() {
   const { t } = useTranslation();
   const { register } = useAuth();
+<<<<<<< Updated upstream
   const navigate = useNavigate();
+=======
+  const toast        = useToast();
+  const navigate     = useNavigate();
+>>>>>>> Stashed changes
 
   const [form, setForm] = useState({ name: '', email: '', password: '', whatsapp: '', institution: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -49,26 +56,28 @@ export default function RegisterPage() {
       });
       navigate('/dashboard');
     } catch (err) {
-      setApiErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setApiErr(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-20">
+    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-24">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <Link to="/">
-            <img src="/logo.png" alt="Scientia Advantage" className="h-24 w-auto object-contain mx-auto mb-4" />
+        <div className="text-center mb-7">
+          <Link to="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-xl">
+            <img src="/logo.png" alt="Scientia Advantage" className="h-20 w-auto object-contain mx-auto mb-4" />
           </Link>
-          <h1 className="font-heading font-bold text-2xl text-navy">{t('auth.register_title')}</h1>
-          <p className="text-gray-500 text-sm mt-1">{t('auth.register_subtitle')}</p>
+          <h1 className="font-heading font-bold text-2xl text-navy tracking-tight">{t('auth.register_title')}</h1>
+          <p className="text-slate-600 text-sm mt-1">{t('auth.register_subtitle')}</p>
         </div>
 
-        <div className="card shadow-xl">
+        <div className="card shadow-lg border border-slate-200/80 border-t-4 border-t-teal">
           {apiErr && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+            <div role="alert" className="mb-4 bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 text-sm font-medium">
               {apiErr}
             </div>
           )}
@@ -105,19 +114,10 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-gray-400 hover:text-navy transition-colors focus:outline-none p-1"
+                  className="text-slate-500 hover:text-navy transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded p-1"
                   aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                 >
-                  {showPassword ? (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               }
             />
@@ -134,16 +134,21 @@ export default function RegisterPage() {
               value={form.institution} onChange={change}
               placeholder="Universitas / Lembaga Anda"
             />
-            <Button type="submit" variant="primary" className="w-full !mt-6" disabled={loading}>
+            <Button type="submit" variant="gold" className="w-full !mt-6" disabled={loading} aria-busy={loading}>
               {loading ? (
-                <><Spinner size="sm" />{t('auth.registering')}</>
-              ) : t('auth.register_btn')}
+                <>
+                  <Spinner size="sm" />
+                  <span>{t('auth.registering')}</span>
+                </>
+              ) : (
+                t('auth.register_btn')
+              )}
             </Button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-5">
+          <p className="text-center text-sm text-slate-600 mt-5">
             {t('auth.have_account')}{' '}
-            <Link to="/masuk" className="text-navy font-semibold hover:text-gold transition-colors">
+            <Link to="/masuk" className="text-teal-dark font-semibold hover:text-navy hover:underline underline-offset-2 transition-colors duration-150">
               {t('nav.login')}
             </Link>
           </p>

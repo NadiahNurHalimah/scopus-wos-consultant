@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import {
+  ChevronDown,
+  Crown,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Shield,
+  User,
+  UserCircle,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { services as servicesApi } from '../lib/api';
 import i18n from '../lib/i18n';
@@ -14,18 +24,26 @@ const SECTION_MAP = [
   { key: 'contact',  id: 'kontak' },
 ];
 
+function RoleIcon({ role, className = 'w-3.5 h-3.5' }) {
+  if (role === 'owner') return <Crown className={className} aria-hidden="true" />;
+  if (role === 'admin') return <Shield className={className} aria-hidden="true" />;
+  if (role === 'consultant') return <GraduationCap className={className} aria-hidden="true" />;
+  return <User className={className} aria-hidden="true" />;
+}
+
 export default function Navbar() {
   const { t }            = useTranslation();
   const { user, logout } = useAuth();
   const location         = useLocation();
   const navigate         = useNavigate();
 
-  const [open, setOpen]                 = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
+  const [open, setOpen]                   = useState(false);
+  const [servicesOpen, setServicesOpen]   = useState(false);
   const [mobileSvcOpen, setMobileSvcOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [serviceList, setServiceList]   = useState([]);
-  const [activeKey, setActiveKey]       = useState('home');
+  const [userMenuOpen, setUserMenuOpen]   = useState(false);
+  const [serviceList, setServiceList]     = useState([]);
+  const [activeKey, setActiveKey]         = useState('home');
+  const [scrolled, setScrolled]           = useState(false);
 
   const servicesRef = useRef(null);
   const userMenuRef = useRef(null);
@@ -36,6 +54,16 @@ export default function Navbar() {
     servicesApi.list()
       .then((d) => setServiceList(d.data || []))
       .catch(() => {});
+  }, []);
+
+  // Deteksi scroll untuk menampilkan bayangan tipis di navbar menempel
+  useEffect(() => {
+    function handleScrollShadow() {
+      setScrolled(window.scrollY > 12);
+    }
+    handleScrollShadow();
+    window.addEventListener('scroll', handleScrollShadow, { passive: true });
+    return () => window.removeEventListener('scroll', handleScrollShadow);
   }, []);
 
   // Close dropdowns on outside click
@@ -93,14 +121,20 @@ export default function Navbar() {
     setOpen(false);
     setServicesOpen(false);
     setMobileSvcOpen(false);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior = reduced ? 'auto' : 'smooth';
+
     if (location.pathname !== '/') {
       navigate(`/#${sectionId}`);
     } else {
       const el = document.getElementById(sectionId);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
+        el.scrollIntoView({ behavior: scrollBehavior });
       } else if (sectionId === 'beranda') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: scrollBehavior });
       }
     }
   }
@@ -109,29 +143,71 @@ export default function Navbar() {
   const isDashboard = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/profil');
 
   const navItemClass = (key) =>
-    `inline-flex items-center gap-1 py-1 text-sm font-medium transition-colors border-b-2 ${
+    `inline-flex items-center gap-1 py-1.5 text-sm font-medium transition-colors duration-150 border-b-[2.5px] ${
       activeKey === key
-        ? 'text-gold border-gold'
-        : 'text-white/80 hover:text-gold border-transparent'
+        ? 'text-navy font-bold border-teal'
+        : 'text-slate-700 hover:text-navy border-transparent hover:border-teal/50'
     }`;
 
   const mobileNavItemClass = (key) =>
-    `block px-3 py-2.5 text-sm font-medium transition-colors ${
+    `inline-block px-3 py-2 text-sm font-medium transition-colors duration-150 border-b-[2.5px] ${
       activeKey === key
-        ? 'text-gold border-b-2 border-gold inline-block'
-        : 'text-white/80 hover:text-gold'
+        ? 'text-navy font-bold border-teal'
+        : 'text-slate-700 hover:text-navy border-transparent'
     }`;
 
+  const roleLabel =
+    user?.role === 'owner'
+      ? t('role.owner')
+      : user?.role === 'admin'
+      ? t('role.admin')
+      : user?.role === 'consultant'
+      ? t('role.consultant')
+      : t('role.client');
+
   return (
-    <nav className="fixed top-0 inset-x-0 z-40 bg-navy/95 backdrop-blur-sm shadow-md">
+    <nav
+      className={`fixed top-0 inset-x-0 z-40 transition-all duration-200 border-b ${
+        scrolled
+          ? 'bg-white/95 backdrop-blur-md shadow-md shadow-navy/10 border-slate-200'
+          : 'bg-white border-slate-200/80 shadow-none'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
+<<<<<<< Updated upstream
           {/* Logo & Beranda (ketika di dashboard, Beranda berada langsung di kanan logo) */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <Link
               to="/"
               className="flex items-center gap-2 min-h-[44px] shrink-0"
               onClick={() => goToSection('home', 'beranda')}
+=======
+          {/* Logo */}
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 min-h-[44px] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-lg"
+            onClick={() => goToSection('home', 'beranda')}
+          >
+            <img
+              src="/logo.png"
+              alt={SITE.name}
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg object-contain"
+            />
+            <span className="font-heading font-bold text-navy text-sm leading-tight hidden lg:block">
+              Scientia
+              <br />
+              <span className="text-teal-dark text-xs font-semibold tracking-wide">Advantage</span>
+            </span>
+          </Link>
+
+          {/* Desktop nav: Beranda, Layanan (dropdown), Cara Kerja, FAQ, Kontak */}
+          <div className="hidden md:flex items-center gap-5 lg:gap-7">
+            <a
+              href="/#beranda"
+              onClick={(e) => { e.preventDefault(); goToSection('home', 'beranda'); }}
+              className={navItemClass('home')}
+>>>>>>> Stashed changes
             >
               <img
                 src="/logo.png"
@@ -158,6 +234,7 @@ export default function Navbar() {
                   stroke="currentColor"
                   strokeWidth={2}
                 >
+<<<<<<< Updated upstream
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -253,10 +330,15 @@ export default function Navbar() {
                 <div className="flex items-center">
                   <a
                     href="/#layanan"
+=======
+                  <span>{t('nav.services')}</span>
+                  <ChevronDown
+>>>>>>> Stashed changes
                     onClick={(e) => {
                       e.preventDefault();
                       goToSection('services', 'layanan');
                     }}
+<<<<<<< Updated upstream
                     className={navItemClass('services')}
                   >
                     <span>{t('nav.services')}</span>
@@ -295,18 +377,51 @@ export default function Navbar() {
                           </a>
                         ))
                       ) : (
+=======
+                    className={`w-4 h-4 text-teal-dark transition-transform duration-150 ${servicesOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
+
+              {servicesOpen && (
+                <div className="absolute left-0 top-full pt-2 w-64 z-50">
+                  <div className="bg-white rounded-xl shadow-xl border border-slate-200/80 py-1.5 overflow-hidden animate-fade-in">
+                    {serviceList.length > 0 ? (
+                      serviceList.slice(0, 6).map((svc) => (
+>>>>>>> Stashed changes
                         <a
                           href="/#layanan"
                           onClick={(e) => {
                             e.preventDefault();
                             goToSection('services', 'layanan');
                           }}
+<<<<<<< Updated upstream
                           className="block px-4 py-2.5 text-sm text-navy hover:bg-cream hover:text-gold transition-colors"
+=======
+                          className="block px-4 py-2.5 text-xs sm:text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
+>>>>>>> Stashed changes
                         >
                           {t('nav.all_services')}
                         </a>
+<<<<<<< Updated upstream
                       )}
                     </div>
+=======
+                      ))
+                    ) : (
+                      <a
+                        href="/#layanan"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          goToSection('services', 'layanan');
+                        }}
+                        className="block px-4 py-2.5 text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
+                      >
+                        {t('nav.all_services')}
+                      </a>
+                    )}
+>>>>>>> Stashed changes
                   </div>
                 )}
               </div>
@@ -341,64 +456,72 @@ export default function Navbar() {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Language switcher ID/EN */}
             <button
+              type="button"
               onClick={toggleLang}
-              className="text-white/80 hover:text-gold text-xs font-semibold border border-white/20
-                         rounded px-2 py-1 min-h-[36px] transition-colors shrink-0"
+              className="text-slate-600 hover:text-navy hover:border-teal bg-cream/70 text-xs font-semibold border border-slate-300
+                         rounded-lg px-2.5 py-1 min-h-[38px] transition-colors duration-150 shrink-0
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
               aria-label={t('nav.lang_aria')}
             >
-              <span className={lang === 'id' ? 'text-gold font-bold' : 'text-white/60'}>ID</span>
-              <span className="mx-0.5 text-white/40">/</span>
-              <span className={lang === 'en' ? 'text-gold font-bold' : 'text-white/60'}>EN</span>
+              <span className={lang === 'id' ? 'text-teal-dark font-bold' : 'text-slate-600'}>ID</span>
+              <span className="mx-1 text-slate-400">/</span>
+              <span className={lang === 'en' ? 'text-teal-dark font-bold' : 'text-slate-600'}>EN</span>
             </button>
 
             {/* Masuk or User dropdown (desktop) */}
             {user ? (
               <div ref={userMenuRef} className="relative hidden md:block">
                 <button
+                  type="button"
                   onClick={() => setUserMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-white/90 hover:text-gold text-sm font-medium
-                             px-2.5 py-1.5 rounded-lg hover:bg-white/5 transition-colors min-h-[40px]"
+                  className={`inline-flex items-center gap-1.5 text-navy hover:text-teal-dark text-sm font-semibold
+                             px-2.5 py-1.5 rounded-lg hover:bg-teal-light/50 transition-colors duration-150 min-h-[40px]
+                             border-b-[2.5px] ${
+                               location.pathname.startsWith('/dashboard') || location.pathname === '/profil'
+                                 ? 'border-teal'
+                                 : 'border-transparent'
+                             }`}
                 >
                   <span className="max-w-[120px] truncate">{user.name}</span>
-                  <svg
-                    className={`w-4 h-4 transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
+                  <ChevronDown
+                    className={`w-4 h-4 text-teal-dark transition-transform duration-150 ${userMenuOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 z-50">
-                    <div className="px-4 py-2 border-b border-gray-100">
-                      <p className="text-xs font-semibold text-navy truncate">{user.name}</p>
-                      <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-navy/10 text-navy">
-                        {user.role === 'owner' ? '👑 ' + t('role.owner') : user.role === 'admin' ? '🛡️ ' + t('role.admin') : user.role === 'consultant' ? '🎓 ' + t('role.consultant') : '👤 ' + t('role.client')}
+                  <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-200/80 py-1.5 z-50 animate-fade-in">
+                    <div className="px-4 py-2.5 border-b border-slate-100">
+                      <p className="text-xs font-bold text-navy truncate">{user.name}</p>
+                      <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-light text-teal-dark">
+                        <RoleIcon role={user.role} className="w-3 h-3" />
+                        <span>{roleLabel}</span>
                       </span>
                     </div>
                     <Link
                       to="/dashboard"
                       onClick={() => setUserMenuOpen(false)}
-                      className="block px-4 py-2 text-sm text-navy hover:bg-cream hover:text-gold transition-colors"
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
                     >
-                      {t('nav.dashboard')}
+                      <LayoutDashboard className="w-4 h-4 text-teal-dark" aria-hidden="true" />
+                      <span>{t('nav.dashboard')}</span>
                     </Link>
                     <Link
                       to="/profil"
                       onClick={() => setUserMenuOpen(false)}
-                      className="block px-4 py-2 text-sm text-navy hover:bg-cream hover:text-gold transition-colors"
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
                     >
-                      {t('nav.profile')}
+                      <UserCircle className="w-4 h-4 text-teal-dark" aria-hidden="true" />
+                      <span>{t('nav.profile')}</span>
                     </Link>
-                    <div className="border-t border-gray-100 my-1" />
+                    <div className="border-t border-slate-100 my-1" />
                     <button
+                      type="button"
                       onClick={handleLogout}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                      className="w-full flex items-center gap-2 text-left px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors duration-150"
                     >
-                      {t('nav.logout')}
+                      <LogOut className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('nav.logout')}</span>
                     </button>
                   </div>
                 )}
@@ -406,12 +529,15 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/masuk"
-                className="hidden md:inline-flex items-center text-white/80 hover:text-gold text-sm font-medium min-h-[40px] px-2 transition-colors"
+                className={`hidden md:inline-flex items-center text-navy hover:text-teal-dark text-sm font-semibold min-h-[40px] px-2.5 transition-colors duration-150 border-b-[2.5px] ${
+                  location.pathname === '/masuk' ? 'border-teal' : 'border-transparent hover:border-teal/50'
+                }`}
               >
                 {t('nav.login')}
               </Link>
             )}
 
+<<<<<<< Updated upstream
             {/* Primary CTA: Konsultasi Sekarang (disembunyikan di dashboard) */}
             {!isDashboard && (
               <Link
@@ -421,23 +547,34 @@ export default function Navbar() {
                 {t('nav.consult_now')}
               </Link>
             )}
+=======
+            {/* Tombol akses cepat Konsultasi Sekarang (navy tegas di navbar putih; tidak menyaingi tombol emas Hero) */}
+            <Link
+              to={consultHref}
+              className="btn-primary !py-2 !px-3 sm:!px-4 !text-xs !min-h-[38px] whitespace-nowrap shrink-0"
+            >
+              {t('nav.consult_now')}
+            </Link>
+>>>>>>> Stashed changes
 
             {/* Mobile hamburger */}
             <button
+              type="button"
               onClick={() => setOpen(!open)}
-              className="md:hidden text-white p-2 rounded-lg min-h-[40px] min-w-[40px] flex flex-col gap-1.5 items-center justify-center shrink-0"
+              className="md:hidden text-navy p-2 rounded-lg min-h-[40px] min-w-[40px] flex flex-col gap-1.5 items-center justify-center shrink-0 hover:bg-slate-100 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
               aria-label={t('nav.menu_aria')}
+              aria-expanded={open}
             >
-              <span className={`block h-0.5 w-5 bg-white transition-all ${open ? 'rotate-45 translate-y-2' : ''}`} />
-              <span className={`block h-0.5 w-5 bg-white transition-all ${open ? 'opacity-0' : ''}`} />
-              <span className={`block h-0.5 w-5 bg-white transition-all ${open ? '-rotate-45 -translate-y-2' : ''}`} />
+              <span className={`block h-0.5 w-5 bg-navy transition-all duration-200 ${open ? 'rotate-45 translate-y-2' : ''}`} />
+              <span className={`block h-0.5 w-5 bg-navy transition-all duration-200 ${open ? 'opacity-0' : ''}`} />
+              <span className={`block h-0.5 w-5 bg-navy transition-all duration-200 ${open ? '-rotate-45 -translate-y-2' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Mobile menu */}
         {open && (
-          <div className="md:hidden border-t border-white/10 py-4 space-y-1 animate-fade-in">
+          <div className="md:hidden border-t border-slate-200 py-4 space-y-1 animate-fade-in bg-white">
             <div>
               <a
                 href="/#beranda"
@@ -461,6 +598,7 @@ export default function Navbar() {
               </a>
             </div>
 
+<<<<<<< Updated upstream
             {/* Menu landing page disembunyikan di dashboard */}
             {isDashboard && user?.role === 'consultant' && (
               <div className="space-y-1 py-1 px-3 border-b border-white/10 mb-2">
@@ -519,10 +657,42 @@ export default function Navbar() {
                 {/* Mobile Layanan dropdown */}
                 <div>
                   <div className="flex items-center justify-between pr-3">
+=======
+            {/* Mobile Layanan dropdown */}
+            <div>
+              <div className="flex items-center justify-between pr-2">
+                <a
+                  href="/#layanan"
+                  onClick={(e) => { e.preventDefault(); goToSection('services', 'layanan'); }}
+                  className={mobileNavItemClass('services')}
+                >
+                  {t('nav.services')}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setMobileSvcOpen((v) => !v)}
+                  className="p-2 text-slate-600 hover:text-teal-dark transition-colors duration-150 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                  aria-label={t('nav.services')}
+                  aria-expanded={mobileSvcOpen}
+                >
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-150 ${mobileSvcOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+              {mobileSvcOpen && serviceList.length > 0 && (
+                <div className="pl-5 pr-3 py-1 space-y-1 border-l-2 border-teal/50 ml-3">
+                  {serviceList.slice(0, 6).map((svc) => (
+>>>>>>> Stashed changes
                     <a
                       href="/#layanan"
                       onClick={(e) => { e.preventDefault(); goToSection('services', 'layanan'); }}
+<<<<<<< Updated upstream
                       className={mobileNavItemClass('services')}
+=======
+                      className="block py-2 text-xs text-slate-700 hover:text-teal-dark font-medium transition-colors duration-150"
+>>>>>>> Stashed changes
                     >
                       {t('nav.services')}
                     </a>
@@ -591,41 +761,46 @@ export default function Navbar() {
               </>
             )}
 
-            <div className="border-t border-white/10 pt-3 mt-3 px-3 space-y-2">
+            <div className="border-t border-slate-200 pt-3 mt-3 px-3 space-y-2">
               {user ? (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between pb-1">
-                    <span className="text-xs font-semibold text-gold uppercase tracking-wider">{user.name}</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-gold border border-gold/30">
-                      {user.role === 'owner' ? '👑 Owner' : user.role === 'admin' ? '🛡️ Admin' : user.role === 'consultant' ? '🎓 Konsultan' : '👤 Klien'}
+                  <div className="flex items-center justify-between pb-1.5">
+                    <span className="text-xs font-bold text-navy uppercase tracking-wider truncate pr-2">{user.name}</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-light text-teal-dark border border-teal/30 shrink-0">
+                      <RoleIcon role={user.role} className="w-3 h-3" />
+                      <span>{roleLabel}</span>
                     </span>
                   </div>
                   <Link
                     to="/dashboard"
                     onClick={() => setOpen(false)}
-                    className="block py-2 text-white/80 hover:text-gold text-sm font-medium"
+                    className="flex items-center gap-2 py-2 text-navy hover:text-teal-dark text-sm font-medium transition-colors duration-150"
                   >
-                    {t('nav.dashboard')}
+                    <LayoutDashboard className="w-4 h-4 text-teal-dark" aria-hidden="true" />
+                    <span>{t('nav.dashboard')}</span>
                   </Link>
                   <Link
-                    to="/dashboard#profil"
+                    to="/profil"
                     onClick={() => setOpen(false)}
-                    className="block py-2 text-white/80 hover:text-gold text-sm font-medium"
+                    className="flex items-center gap-2 py-2 text-navy hover:text-teal-dark text-sm font-medium transition-colors duration-150"
                   >
-                    {t('nav.profile')}
+                    <UserCircle className="w-4 h-4 text-teal-dark" aria-hidden="true" />
+                    <span>{t('nav.profile')}</span>
                   </Link>
                   <button
+                    type="button"
                     onClick={handleLogout}
-                    className="block w-full text-left py-2 text-red-400 hover:text-red-300 text-sm font-medium"
+                    className="flex items-center gap-2 w-full text-left py-2 text-red-700 hover:text-red-900 text-sm font-medium transition-colors duration-150"
                   >
-                    {t('nav.logout')}
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('nav.logout')}</span>
                   </button>
                 </div>
               ) : (
                 <Link
                   to="/masuk"
                   onClick={() => setOpen(false)}
-                  className="btn-secondary w-full !text-white !border-white/30 !text-center"
+                  className="btn-secondary w-full !text-center"
                 >
                   {t('nav.login')}
                 </Link>

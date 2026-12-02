@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft, Eye, EyeOff, Info, Lock, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { auth as authApi, ApiError } from '../lib/api';
 import { Input, Button, Spinner } from '../components/ui';
 
 export default function ProfilePage() {
   const { t } = useTranslation();
   const { user, updateUser } = useAuth();
+  const toast = useToast();
 
   // Profile State
   const [profileForm, setProfileForm] = useState({
@@ -16,6 +19,7 @@ export default function ProfilePage() {
     institution: '',
     research_field: '',
   });
+  const [profileFieldErrors, setProfileFieldErrors] = useState({});
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState('');
   const [profileErr, setProfileErr] = useState('');
@@ -26,6 +30,7 @@ export default function ProfilePage() {
     new_password: '',
     confirm_password: '',
   });
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState({});
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -46,6 +51,11 @@ export default function ProfilePage() {
   function handleProfileChange(e) {
     const { name, value } = e.target;
     setProfileForm((prev) => ({ ...prev, [name]: value }));
+    setProfileFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
     setProfileErr('');
     setProfileSuccess('');
   }
@@ -53,6 +63,11 @@ export default function ProfilePage() {
   function handlePasswordChange(e) {
     const { name, value } = e.target;
     setPasswordForm((prev) => ({ ...prev, [name]: value }));
+    setPasswordFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
     setPasswordErr('');
     setPasswordSuccess('');
   }
@@ -60,7 +75,7 @@ export default function ProfilePage() {
   async function submitProfile(e) {
     e.preventDefault();
     if (!profileForm.name.trim()) {
-      setProfileErr(t('auth.name_required'));
+      setProfileFieldErrors({ name: t('auth.name_required') });
       return;
     }
 
@@ -89,8 +104,11 @@ export default function ProfilePage() {
 
       updateUser(payload);
       setProfileSuccess(t('profile.profile_updated'));
+      toast.success(t('profile.profile_updated'));
     } catch (err) {
-      setProfileErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setProfileErr(msg);
+      toast.error(msg);
     } finally {
       setProfileLoading(false);
     }
@@ -98,16 +116,18 @@ export default function ProfilePage() {
 
   async function submitPassword(e) {
     e.preventDefault();
+    const errs = {};
     if (!passwordForm.current_password) {
-      setPasswordErr(t('auth.password_required'));
-      return;
+      errs.current_password = t('auth.password_required');
     }
     if (!passwordForm.new_password || passwordForm.new_password.length < 8) {
-      setPasswordErr(t('auth.password_min'));
-      return;
+      errs.new_password = t('auth.password_min');
     }
     if (passwordForm.new_password !== passwordForm.confirm_password) {
-      setPasswordErr(t('profile.password_mismatch'));
+      errs.confirm_password = t('profile.password_mismatch');
+    }
+    if (Object.keys(errs).length) {
+      setPasswordFieldErrors(errs);
       return;
     }
 
@@ -122,13 +142,16 @@ export default function ProfilePage() {
       });
 
       setPasswordSuccess(t('profile.password_updated'));
+      toast.success(t('profile.password_updated'));
       setPasswordForm({
         current_password: '',
         new_password: '',
         confirm_password: '',
       });
     } catch (err) {
-      setPasswordErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setPasswordErr(msg);
+      toast.error(msg);
     } finally {
       setPasswordLoading(false);
     }
@@ -140,46 +163,51 @@ export default function ProfilePage() {
         {/* Navigation Breadcrumb */}
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-2 text-navy hover:text-gold text-sm font-medium mb-6 transition-colors min-h-[44px]"
+          className="inline-flex items-center gap-2 text-navy hover:text-teal-dark text-sm font-semibold mb-6 transition-colors duration-150 min-h-[44px]"
         >
-          ← {t('consultation.back')}
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>{t('consultation.back')}</span>
         </Link>
 
         {/* Page Title */}
         <div className="mb-8">
-          <h1 className="font-heading font-bold text-2xl sm:text-3xl text-navy">
+          <h1 className="font-heading font-bold text-2xl sm:text-3xl text-navy tracking-tight">
             {t('profile.title')}
           </h1>
-          <p className="text-gray-500 text-sm mt-1">{t('profile.subtitle')}</p>
+          <p className="text-slate-600 text-sm mt-1">{t('profile.subtitle')}</p>
         </div>
 
         <div className="space-y-8 animate-fade-in">
           {/* Card 1: Personal Information */}
           <div className="card space-y-5">
-            <div className="border-b border-gray-100 pb-3">
-              <h2 className="font-heading font-semibold text-navy text-lg">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
+              <span className="w-9 h-9 rounded-xl bg-teal-light text-teal-dark flex items-center justify-center shrink-0">
+                <User className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="font-heading font-bold text-navy text-lg">
                 {t('profile.personal_info')}
               </h2>
             </div>
 
             {profileSuccess && (
-              <div className="bg-green-50 border border-green-200 text-green-700 text-xs p-3 rounded-lg font-medium">
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-lg font-medium">
                 {profileSuccess}
               </div>
             )}
             {profileErr && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-lg">
+              <div role="alert" className="bg-red-50 border border-red-200 text-red-800 text-xs p-3 rounded-lg font-medium">
                 {profileErr}
               </div>
             )}
 
-            <form onSubmit={submitProfile} className="space-y-4">
+            <form onSubmit={submitProfile} noValidate className="space-y-4">
               <Input
                 id="p_name"
                 name="name"
                 label={t('auth.name')}
                 value={profileForm.name}
                 onChange={handleProfileChange}
+                error={profileFieldErrors.name}
                 required
               />
 
@@ -190,10 +218,10 @@ export default function ProfilePage() {
                   label={t('auth.email')}
                   value={user?.email || ''}
                   disabled
-                  className="bg-gray-100 cursor-not-allowed opacity-80"
                 />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  ℹ️ {t('profile.email_readonly_note')}
+                <p className="text-xs text-slate-600 mt-1.5 flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+                  <span>{t('profile.email_readonly_note')}</span>
                 </p>
               </div>
 
@@ -231,9 +259,17 @@ export default function ProfilePage() {
                   type="submit"
                   variant="primary"
                   disabled={profileLoading}
+                  aria-busy={profileLoading}
                   className="!py-2.5 !px-6"
                 >
-                  {profileLoading ? <><Spinner size="sm" />{t('common.loading')}</> : t('profile.save_profile')}
+                  {profileLoading ? (
+                    <>
+                      <Spinner size="sm" />
+                      <span>{t('common.loading')}</span>
+                    </>
+                  ) : (
+                    t('profile.save_profile')
+                  )}
                 </Button>
               </div>
             </form>
@@ -241,24 +277,27 @@ export default function ProfilePage() {
 
           {/* Card 2: Security & Password */}
           <div className="card space-y-5">
-            <div className="border-b border-gray-100 pb-3">
-              <h2 className="font-heading font-semibold text-navy text-lg">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
+              <span className="w-9 h-9 rounded-xl bg-teal-light text-teal-dark flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="font-heading font-bold text-navy text-lg">
                 {t('profile.security_info')}
               </h2>
             </div>
 
             {passwordSuccess && (
-              <div className="bg-green-50 border border-green-200 text-green-700 text-xs p-3 rounded-lg font-medium">
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-lg font-medium">
                 {passwordSuccess}
               </div>
             )}
             {passwordErr && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-lg">
+              <div role="alert" className="bg-red-50 border border-red-200 text-red-800 text-xs p-3 rounded-lg font-medium">
                 {passwordErr}
               </div>
             )}
 
-            <form onSubmit={submitPassword} className="space-y-4">
+            <form onSubmit={submitPassword} noValidate className="space-y-4">
               <Input
                 id="current_password"
                 name="current_password"
@@ -267,24 +306,16 @@ export default function ProfilePage() {
                 value={passwordForm.current_password}
                 onChange={handlePasswordChange}
                 placeholder="••••••••"
+                error={passwordFieldErrors.current_password}
                 required
                 rightElement={
                   <button
                     type="button"
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                    className="text-gray-400 hover:text-navy transition-colors focus:outline-none p-1"
-                    aria-label="Toggle password"
+                    className="text-slate-500 hover:text-navy transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded p-1"
+                    aria-label={showCurrentPassword ? 'Sembunyikan password' : 'Lihat password'}
                   >
-                    {showCurrentPassword ? (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
+                    {showCurrentPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 }
               />
@@ -298,24 +329,16 @@ export default function ProfilePage() {
                   value={passwordForm.new_password}
                   onChange={handlePasswordChange}
                   placeholder="•••••••• (min. 8 karakter)"
+                  error={passwordFieldErrors.new_password}
                   required
                   rightElement={
                     <button
                       type="button"
                       onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="text-gray-400 hover:text-navy transition-colors focus:outline-none p-1"
-                      aria-label="Toggle password"
+                      className="text-slate-500 hover:text-navy transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded p-1"
+                      aria-label={showNewPassword ? 'Sembunyikan password' : 'Lihat password'}
                     >
-                      {showNewPassword ? (
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                        </svg>
-                      ) : (
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                      )}
+                      {showNewPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   }
                 />
@@ -328,6 +351,7 @@ export default function ProfilePage() {
                   value={passwordForm.confirm_password}
                   onChange={handlePasswordChange}
                   placeholder="••••••••"
+                  error={passwordFieldErrors.confirm_password}
                   required
                 />
               </div>
@@ -335,11 +359,19 @@ export default function ProfilePage() {
               <div className="pt-2">
                 <Button
                   type="submit"
-                  variant="gold"
+                  variant="primary"
                   disabled={passwordLoading}
+                  aria-busy={passwordLoading}
                   className="!py-2.5 !px-6"
                 >
-                  {passwordLoading ? <><Spinner size="sm" />{t('common.loading')}</> : t('profile.update_password')}
+                  {passwordLoading ? (
+                    <>
+                      <Spinner size="sm" />
+                      <span>{t('common.loading')}</span>
+                    </>
+                  ) : (
+                    t('profile.update_password')
+                  )}
                 </Button>
               </div>
             </form>
@@ -349,4 +381,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-

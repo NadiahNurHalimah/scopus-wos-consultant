@@ -42,3 +42,36 @@ Dokumen ini memantau status pengembangan antarmuka pengguna (frontend) Scientia 
 ## 3. Kebutuhan Backend (Catatan)
 - `PATCH /api/auth/me`: Dibutuhkan untuk menyimpan pembaruan profil pengguna (`name`, `whatsapp`, `institution`, `research_field`) ke database secara permanen. Frontend saat ini sudah siap memanggil endpoint ini dan tetap mengupdate state lokal sesi pengguna.
 - `PATCH /api/auth/password`: Dibutuhkan untuk memperbarui kata sandi pengguna (`current_password`, `new_password`). Frontend saat ini sudah siap memanggil endpoint ini lengkap dengan validasi form dan feedback.
+
+---
+
+## 4. Penyempurnaan Tampilan (Visual Polish – per 29 November 2026)
+
+Seluruh perubahan bersifat penyempurnaan tampilan pada folder `frontend/` tanpa mengubah `backend/`, rute, logika bisnis, maupun pemanggilan API.
+
+### 4.1 Palet & Aksesibilitas Kontras
+- Token Tailwind diperbarui di `frontend/tailwind.config.js`:
+  - `navy` (`#0F2A4A`), `navy-mid` (`#1B4B7A`)
+  - `teal` (`#12A79D`), `teal-light` (`#E3F5F3`), `teal-dark` (`#0B6E68` untuk teks ≥ 4.5:1 di latar terang)
+  - `gold` (`#E0A92F`, **hanya** untuk tombol ajakan utama dengan teks `navy` rasio 6.82:1 dan maksimal satu per layar), `gold-hover` (`#EAB845`), `gold-light` (`#FBF3DC`)
+  - `cream` (`#FAF8F1`)
+- Warna status konsultasi dan pembayaran tetap semantik (hijau, kuning/amber, merah, biru, teal) dengan kontras teks minimal 4.5:1 di seluruh kombinasi.
+
+### 4.2 Ringkasan Penyempurnaan
+1. **Hero**: Latar gradien `navy` ke `navy-mid`, judul besar, dua tombol (emas terisi + putih berkontur), tiga lencana ringkas, serta gambar konsultasi (`public/hero-illustration.jpg`) pada bingkai kanan Hero.
+2. **Efek Hover**: Tombol naik sedikit (`-translate-y-0.5`) dengan warna sedikit lebih terang; kartu layanan terangkat dengan garis tepi `teal` dan transisi 150–200 ms.
+3. **Scroll Reveal**: Komponen `Reveal` berbasis `IntersectionObserver` tanpa pustaka tambahan untuk bagian-bagian beranda.
+4. **Navbar Menempel**: Latar putih bersih (`bg-white`) berteks `navy` agar terpisah tegas dari Hero `navy → navy-mid`, menampilkan bayangan tipis setelah halaman digulir (`scrollY > 12`), menu aktif bergaris bawah `teal`, serta perbaikan tautan profil mobile ke `/profil`.
+5. **Skeleton Loading**: Komponen skeleton khusus (`ServicesSkeleton`, `AdminServicesSkeleton`, `DashboardSummarySkeleton`, `ConsultationListSkeleton`, `ConsultationDetailSkeleton`, `MessagesSkeleton`, `SettingsFormSkeleton`) menggantikan spinner kosong pada layanan, daftar konsultasi, detail, pesan, dan pengaturan.
+6. **Lencana Status Berikon**: `StatusBadge` dan `PaymentStatusBadge` kini menampilkan warna semantik disertai ikon kecil dari `lucide-react`.
+7. **Kartu Ringkasan Dashboard**: Empat kartu metrik dengan strip warna aksen dan ikon `lucide-react`, dilengkapi animasi hitung naik (`CountUp`) berbasis data nyata API (tanpa klaim/angka fiktif).
+8. **Formulir**: Garis fokus `teal` di semua input/select/textarea, pesan error inline berikon tepat di bawah kolom, dan keadaan memuat (`Spinner` + label + `aria-busy`) pada tombol kirim.
+9. **Toast Notifikasi Ringan**: `ToastContext` kustom tanpa pustaka tambahan untuk umpan balik keberhasilan/kegagalan (konsultasi terkirim, naskah terunggah, bukti bayar, pesan, profil, verifikasi admin).
+10. **Respect `prefers-reduced-motion`**: Aturan CSS global dan pengecekan JS pada `Reveal`, `CountUp`, dan navigasi gulir halus mematikan animasi bagi pengguna yang mengaktifkannya.
+11. **Perbaikan Lint & UI**: `eslint.config.js` diperbarui (`npm run lint` 0 error, 0 warning), perbaikan kelas `Spinner` Tailwind 3.4, serta tombol *retry* (`onRetry`) multibahasa pada `ErrorBox`.
+
+### 4.3 Dependency Baru & Verifikasi
+- **Dependency baru**: `lucide-react@0.469.0` (ringan, tree-shakeable, kompatibel dengan Node 18.19 & React 18).
+- **Build**: `npm run build` pada `frontend/` berhasil tanpa error.
+- **Responsivitas (375px & 1280px)**: Tata letak mobile-first diaudit pada 375px dan 1280px (tanpa overflow horizontal, grid dan tombol bertumpuk rapi di 375px, proporsional di 1280px).
+

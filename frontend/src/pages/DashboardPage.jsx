@@ -1,7 +1,31 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import {
+  Briefcase,
+  Building2,
+  Check,
+  Clock,
+  CreditCard,
+  Crown,
+  Download,
+  Eye,
+  FileText,
+  FlaskConical,
+  GraduationCap,
+  Info,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  Target,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   consultations as consultApi,
   services as servicesApi,
@@ -22,7 +46,17 @@ import {
   Textarea,
   Modal,
 } from '../components/ui';
+<<<<<<< Updated upstream
 import ConsultantDashboardView from '../components/dashboard/ConsultantDashboardView';
+=======
+import {
+  AdminServicesSkeleton,
+  ConsultationListSkeleton,
+  DashboardSummarySkeleton,
+  SettingsFormSkeleton,
+} from '../components/Skeletons';
+import CountUp from '../components/CountUp';
+>>>>>>> Stashed changes
 
 // ─── Status label helper ───────────────────────────────────────────────────────
 function useStatusLabel() {
@@ -52,6 +86,7 @@ function formatCurrency(num) {
 function NewConsultationModal({ open, onClose, onCreated }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const toast = useToast();
   const lang = i18n.language?.slice(0, 2) || 'id';
 
   const [services, setServices] = useState([]);
@@ -123,6 +158,7 @@ function NewConsultationModal({ open, onClose, onCreated }) {
         notes: form.notes || undefined,
       };
       const data = await consultApi.create(payload);
+      toast.success(t('consultation.success'));
       onCreated(data.data);
       onClose();
       setForm({
@@ -134,7 +170,9 @@ function NewConsultationModal({ open, onClose, onCreated }) {
         notes: '',
       });
     } catch (err) {
-      setApiErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setApiErr(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -145,21 +183,22 @@ function NewConsultationModal({ open, onClose, onCreated }) {
   return (
     <Modal open={open} title={t('consultation.title')} onClose={onClose} maxWidth="max-w-lg">
       {apiErr && (
-        <div className="mb-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm">
+        <div role="alert" className="mb-3 bg-red-50 border border-red-200 text-red-800 rounded-lg px-3.5 py-2.5 text-sm font-medium">
           {apiErr}
         </div>
       )}
 
       {/* Profile info preview */}
       {user && (
-        <div className="bg-cream/60 border border-gray-200 rounded-xl p-3 text-xs text-navy space-y-1 mb-4">
+        <div className="bg-cream border border-slate-200 rounded-xl p-3.5 text-xs text-navy space-y-1.5 mb-4">
           <p className="font-semibold text-navy flex items-center gap-1.5">
-            <span>👤</span> Data Pengusul (Profil Anda):
+            <User className="w-3.5 h-3.5 text-teal-dark" aria-hidden="true" />
+            <span>Data Pengusul (Profil Anda):</span>
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-gray-600 pt-1">
-            <p><span className="text-gray-400">Nama:</span> <span className="font-medium text-navy">{user.name}</span></p>
-            <p><span className="text-gray-400">WhatsApp:</span> <span className="font-medium text-navy">{user.whatsapp || '-'}</span></p>
-            <p className="sm:col-span-2"><span className="text-gray-400">Institusi:</span> <span className="font-medium text-navy">{user.institution || '-'}</span></p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-600 pt-1">
+            <p><span className="text-slate-600">Nama:</span> <span className="font-semibold text-navy">{user.name}</span></p>
+            <p><span className="text-slate-600">WhatsApp:</span> <span className="font-semibold text-navy">{user.whatsapp || '-'}</span></p>
+            <p className="sm:col-span-2"><span className="text-slate-600">Institusi:</span> <span className="font-semibold text-navy">{user.institution || '-'}</span></p>
           </div>
         </div>
       )}
@@ -184,20 +223,21 @@ function NewConsultationModal({ open, onClose, onCreated }) {
 
         {/* Selected Service Price & Summary */}
         {selectedService && (
-          <div className="bg-gold/10 border border-gold/30 rounded-xl p-3.5 space-y-1.5 animate-fade-in">
-            <div className="flex items-center justify-between">
-              <p className="font-heading font-semibold text-navy text-sm">
+          <div className="bg-teal-light/70 border border-teal/35 rounded-xl p-3.5 space-y-1.5 animate-fade-in">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-heading font-bold text-navy text-sm">
                 {lang === 'en' ? selectedService.name_en : selectedService.name_id}
               </p>
-              <p className="font-extrabold text-teal text-base">
+              <p className="font-extrabold text-teal-dark text-base shrink-0">
                 {formatCurrency(selectedService.price)}
               </p>
             </div>
-            <p className="text-xs text-gray-600 leading-relaxed">
+            <p className="text-xs text-slate-700 leading-relaxed">
               {lang === 'en' ? selectedService.description_en : selectedService.description_id}
             </p>
-            <p className="text-[11px] text-gray-500 italic pt-1 border-t border-gold/20">
-              ℹ️ {t('consultation.payment_note')}
+            <p className="text-[11px] text-slate-700 pt-1.5 border-t border-teal/20 flex items-start gap-1.5">
+              <Info className="w-3.5 h-3.5 text-teal-dark shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{t('consultation.payment_note')}</span>
             </p>
           </div>
         )}
@@ -224,7 +264,7 @@ function NewConsultationModal({ open, onClose, onCreated }) {
           placeholder={t('consultation.field_placeholder')}
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Select
             id="target_index"
             name="target_index"
@@ -267,8 +307,15 @@ function NewConsultationModal({ open, onClose, onCreated }) {
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" variant="primary" className="flex-1" disabled={loading}>
-            {loading ? <><Spinner size="sm" />{t('consultation.submitting')}</> : t('consultation.submit')}
+          <Button type="submit" variant="primary" className="flex-1" disabled={loading} aria-busy={loading}>
+            {loading ? (
+              <>
+                <Spinner size="sm" />
+                <span>{t('consultation.submitting')}</span>
+              </>
+            ) : (
+              t('consultation.submit')
+            )}
           </Button>
         </div>
       </form>
@@ -286,32 +333,57 @@ function ConsultationCard({ c, currentUserRole }) {
   return (
     <Link
       to={`/dashboard/konsultasi/${c.id}`}
-      className="block card hover:border-navy/20 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
+      className="group block card hover:border-teal hover:shadow-md transition-all duration-200 ease-out hover:-translate-y-0.5
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="font-heading font-bold text-navy text-sm truncate">{c.manuscript_title}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-heading font-bold text-navy group-hover:text-teal-dark transition-colors duration-150 text-sm sm:text-base truncate">
+              {c.manuscript_title}
+            </p>
             {Number(c.unread_count) > 0 && (
-              <span className="bg-gold text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 animate-pulse">
-                💬 {c.unread_count} baru
+              <span className="inline-flex items-center gap-1 bg-gold-light text-navy border border-gold/60 text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 motion-safe:animate-pulse">
+                <MessageSquare className="w-3 h-3 text-navy" aria-hidden="true" />
+                <span>{c.unread_count} baru</span>
               </span>
             )}
           </div>
-          <p className="text-gray-400 text-xs mt-0.5">{c.code}</p>
+          <p className="text-slate-600 font-mono text-xs mt-0.5">{c.code}</p>
         </div>
         <StatusBadge status={c.status} label={statusLabel(c.status)} />
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-        <span>📋 {svcName}</span>
+      <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-1.5">
+          <Briefcase className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+          <span>{svcName}</span>
+        </span>
         {currentUserRole !== 'client' && c.client_name && (
-          <span>👤 {t('dashboard.client')}: {c.client_name}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <User className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+            <span>{t('dashboard.client')}: {c.client_name}</span>
+          </span>
         )}
-        {c.consultant_name && <span>🎓 {c.consultant_name}</span>}
-        {c.field && <span>🔬 {c.field}</span>}
-        {c.target_index && <span>🎯 {c.target_index}</span>}
-        <span className="ml-auto">{formatDate(c.created_at)}</span>
+        {c.consultant_name && (
+          <span className="inline-flex items-center gap-1.5">
+            <GraduationCap className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+            <span>{c.consultant_name}</span>
+          </span>
+        )}
+        {c.field && (
+          <span className="inline-flex items-center gap-1.5">
+            <FlaskConical className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+            <span>{c.field}</span>
+          </span>
+        )}
+        {c.target_index && (
+          <span className="inline-flex items-center gap-1.5">
+            <Target className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+            <span>{c.target_index}</span>
+          </span>
+        )}
+        <span className="ml-auto font-medium text-slate-600">{formatDate(c.created_at)}</span>
       </div>
     </Link>
   );
@@ -320,6 +392,7 @@ function ConsultationCard({ c, currentUserRole }) {
 // ─── TAB: Admin Payments Verification ─────────────────────────────────────────
 function AdminPaymentsTab({ isOwner = false }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [paymentsList, setPaymentsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -361,7 +434,7 @@ function AdminPaymentsTab({ isOwner = false }) {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : t('common.error'));
+      toast.error(err instanceof ApiError ? err.message : t('common.error'));
     } finally {
       setDownloadingId(null);
     }
@@ -373,10 +446,13 @@ function AdminPaymentsTab({ isOwner = false }) {
     setActionErr('');
     try {
       await paymentApi.update(approveTarget.id, { status: 'paid' });
+      toast.success(t('payment.approve_success'));
       setApproveTarget(null);
       loadPayments();
     } catch (err) {
-      setActionErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setActionErr(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -389,11 +465,14 @@ function AdminPaymentsTab({ isOwner = false }) {
     setActionErr('');
     try {
       await paymentApi.update(rejectTarget.id, { status: 'rejected', reject_note: rejectNote.trim() });
+      toast.success(t('payment.reject_success'));
       setRejectTarget(null);
       setRejectNote('');
       loadPayments();
     } catch (err) {
-      setActionErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setActionErr(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -402,15 +481,17 @@ function AdminPaymentsTab({ isOwner = false }) {
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {['', 'pending', 'paid', 'rejected'].map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                statusFilter === st ? 'bg-navy text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${
+                statusFilter === st
+                  ? 'bg-navy text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-teal-light hover:text-teal-dark'
               }`}
             >
               {st === '' ? t('dashboard.filter_all') : t(`payment.status_${st}`)}
@@ -425,7 +506,8 @@ function AdminPaymentsTab({ isOwner = false }) {
             placeholder={t('dashboard.search_placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="!py-1.5 text-xs"
+            className="!py-2 text-xs"
+            rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
           />
         </div>
       </div>
@@ -433,31 +515,32 @@ function AdminPaymentsTab({ isOwner = false }) {
       {error && <ErrorBox message={error} onRetry={loadPayments} />}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Spinner size="lg" /></div>
+        <ConsultationListSkeleton count={4} />
       ) : paymentsList.length === 0 ? (
-        <div className="card text-center py-12 text-gray-400 text-sm">
-          {t('payment.no_payments')}
-        </div>
+        <EmptyState
+          icon={<CreditCard className="w-7 h-7" aria-hidden="true" />}
+          title={t('payment.no_payments')}
+        />
       ) : (
         <div className="space-y-3">
           {paymentsList.map((p) => (
-            <div key={p.id} className="card hover:border-gray-300 transition-colors">
+            <div key={p.id} className="card hover:border-teal transition-all duration-200">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                 <div>
-                  <span className="font-mono text-xs text-navy font-bold">{p.code}</span>
-                  <h3 className="font-semibold text-navy text-sm mt-0.5">{p.manuscript_title}</h3>
-                  <p className="text-xs text-gray-500">
+                  <span className="font-mono text-xs text-teal-dark font-bold">{p.code}</span>
+                  <h3 className="font-heading font-bold text-navy text-sm mt-0.5">{p.manuscript_title}</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {p.client_name} ({p.client_email})
                   </p>
                 </div>
                 <PaymentStatusBadge status={p.status} label={t(`payment.status_${p.status}`)} />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
                 <div>
-                  <span className="text-gray-400">{t('payment.total_amount')}: </span>
+                  <span className="text-slate-600">{t('payment.total_amount')}: </span>
                   <span className="font-extrabold text-navy text-sm">{formatCurrency(p.amount)}</span>
-                  {p.unique_code > 0 && <span className="text-gold ml-1 text-xs">({p.unique_code})</span>}
+                  {p.unique_code > 0 && <span className="text-teal-dark font-semibold ml-1 text-xs">(+{p.unique_code})</span>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -466,32 +549,42 @@ function AdminPaymentsTab({ isOwner = false }) {
                       type="button"
                       onClick={() => downloadProof(p.id, p.code)}
                       disabled={downloadingId === p.id}
-                      className="btn-secondary !py-1 !px-2.5 !text-xs"
+                      className="btn-secondary !py-1.5 !px-3 !text-xs !min-h-[36px]"
                     >
-                      {downloadingId === p.id ? <Spinner size="sm" /> : `⬇ ${t('payment.download_proof')}`}
+                      {downloadingId === p.id ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <>
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t('payment.download_proof')}</span>
+                        </>
+                      )}
                     </button>
                   )}
 
                   {p.status === 'pending' && (
                     isOwner ? (
-                      <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full font-medium">
-                        👁️ {t('owner.badge')}
+                      <span className="inline-flex items-center gap-1 text-[11px] text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-full font-semibold">
+                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t('owner.badge')}</span>
                       </span>
                     ) : (
                       <>
                         <Button
                           variant="primary"
-                          className="!py-1 !px-2.5 !text-xs"
+                          className="!py-1.5 !px-3 !text-xs !min-h-[36px]"
                           onClick={() => setApproveTarget(p)}
                         >
-                          ✓ {t('payment.approve_btn')}
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t('payment.approve_btn')}</span>
                         </Button>
                         <Button
                           variant="danger"
-                          className="!py-1 !px-2.5 !text-xs"
+                          className="!py-1.5 !px-3 !text-xs !min-h-[36px]"
                           onClick={() => { setRejectTarget(p); setRejectNote(''); }}
                         >
-                          ✕ {t('payment.reject_btn')}
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t('payment.reject_btn')}</span>
                         </Button>
                       </>
                     )
@@ -500,8 +593,8 @@ function AdminPaymentsTab({ isOwner = false }) {
               </div>
 
               {p.reject_note && (
-                <p className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded-lg">
-                  {t('payment.reject_reason')} {p.reject_note}
+                <p className="mt-2.5 text-xs text-red-800 bg-red-50 border border-red-200 p-2.5 rounded-lg">
+                  <span className="font-semibold">{t('payment.reject_reason')}</span> {p.reject_note}
                 </p>
               )}
             </div>
@@ -515,14 +608,14 @@ function AdminPaymentsTab({ isOwner = false }) {
         title={t('payment.verify_title')}
         onClose={() => setApproveTarget(null)}
       >
-        <p className="text-gray-600 text-sm mb-4">{t('payment.confirm_approve')}</p>
-        {actionErr && <p className="text-red-600 text-xs mb-3">{actionErr}</p>}
+        <p className="text-slate-600 text-sm mb-4">{t('payment.confirm_approve')}</p>
+        {actionErr && <p role="alert" className="text-red-700 text-xs font-medium mb-3">{actionErr}</p>}
         <div className="flex gap-3">
           <Button variant="secondary" className="flex-1" onClick={() => setApproveTarget(null)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" className="flex-1" onClick={handleApprove} disabled={actionLoading}>
-            {actionLoading ? <Spinner size="sm" /> : t('payment.approve_btn')}
+          <Button variant="primary" className="flex-1" onClick={handleApprove} disabled={actionLoading} aria-busy={actionLoading}>
+            {actionLoading ? <><Spinner size="sm" /><span>{t('common.loading')}</span></> : t('payment.approve_btn')}
           </Button>
         </div>
       </Modal>
@@ -534,22 +627,22 @@ function AdminPaymentsTab({ isOwner = false }) {
         onClose={() => setRejectTarget(null)}
       >
         <form onSubmit={handleReject} className="space-y-4">
-          <p className="text-gray-600 text-sm">{t('payment.confirm_reject')}</p>
+          <p className="text-slate-600 text-sm">{t('payment.confirm_reject')}</p>
           <Textarea
             id="reject_note"
             label={t('payment.reject_note_label')}
             value={rejectNote}
             onChange={(e) => setRejectNote(e.target.value)}
             placeholder={t('payment.reject_note_placeholder')}
+            error={actionErr}
             required
           />
-          {actionErr && <p className="text-red-600 text-xs">{actionErr}</p>}
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setRejectTarget(null)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="danger" className="flex-1" disabled={!rejectNote.trim() || actionLoading}>
-              {actionLoading ? <Spinner size="sm" /> : t('payment.reject_btn')}
+            <Button type="submit" variant="danger" className="flex-1" disabled={!rejectNote.trim() || actionLoading} aria-busy={actionLoading}>
+              {actionLoading ? <><Spinner size="sm" /><span>{t('common.loading')}</span></> : t('payment.reject_btn')}
             </Button>
           </div>
         </form>
@@ -561,6 +654,7 @@ function AdminPaymentsTab({ isOwner = false }) {
 // ─── TAB: Admin Settings (Rekening Transfer) ───────────────────────────────────
 function AdminSettingsTab({ isOwner = false }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [bank, setBank] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -594,24 +688,35 @@ function AdminSettingsTab({ isOwner = false }) {
         payment_account_name: accountName.trim(),
       });
       setMsg(t('admin.settings_saved'));
+      toast.success(t('admin.settings_saved'));
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t('common.error'));
+      const m = e instanceof ApiError ? e.message : t('common.error');
+      setErr(m);
+      toast.error(m);
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <div className="py-12 text-center"><Spinner size="lg" /></div>;
+  if (loading) return <SettingsFormSkeleton />;
 
   return (
     <div className="card max-w-xl mx-auto space-y-5">
       <div>
-        <h2 className="font-heading font-semibold text-navy text-lg">{t('admin.settings_title')}</h2>
-        <p className="text-gray-500 text-xs mt-0.5">{t('admin.settings_desc')}</p>
+        <h2 className="font-heading font-bold text-navy text-lg">{t('admin.settings_title')}</h2>
+        <p className="text-slate-600 text-xs mt-1">{t('admin.settings_desc')}</p>
       </div>
 
-      {msg && <p className="bg-green-50 border border-green-200 text-green-700 text-xs p-3 rounded-lg font-medium">{msg}</p>}
-      {err && <p className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-lg">{err}</p>}
+      {msg && (
+        <p className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3 rounded-lg font-medium">
+          {msg}
+        </p>
+      )}
+      {err && (
+        <p role="alert" className="bg-red-50 border border-red-200 text-red-800 text-xs p-3 rounded-lg font-medium">
+          {err}
+        </p>
+      )}
 
       <form onSubmit={handleSave} className="space-y-4">
         <Input
@@ -642,12 +747,13 @@ function AdminSettingsTab({ isOwner = false }) {
           required
         />
         {isOwner ? (
-          <p className="text-center text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            👑 {t('owner.readonly_notice')}
+          <p className="flex items-center justify-center gap-1.5 text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 font-medium">
+            <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('owner.readonly_notice')}</span>
           </p>
         ) : (
-          <Button type="submit" variant="primary" disabled={saving} className="w-full !py-2.5">
-            {saving ? <><Spinner size="sm" />{t('common.loading')}</> : t('admin.save_settings')}
+          <Button type="submit" variant="primary" disabled={saving} aria-busy={saving} className="w-full !py-2.5">
+            {saving ? <><Spinner size="sm" /><span>{t('common.loading')}</span></> : t('admin.save_settings')}
           </Button>
         )}
       </form>
@@ -658,6 +764,7 @@ function AdminSettingsTab({ isOwner = false }) {
 // ─── TAB: Admin Manage Services ───────────────────────────────────────────────
 function AdminServicesTab({ isOwner = false }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const lang = i18n.language?.slice(0, 2) || 'id';
 
   const [servicesList, setServicesList] = useState([]);
@@ -745,10 +852,13 @@ function AdminServicesTab({ isOwner = false }) {
       } else {
         await adminApi.services.create(payload);
       }
+      toast.success(t('admin.service_saved'));
       setEditModalOpen(false);
       loadServices();
     } catch (e) {
-      setFormErr(e instanceof ApiError ? e.message : t('common.error'));
+      const m = e instanceof ApiError ? e.message : t('common.error');
+      setFormErr(m);
+      toast.error(m);
     } finally {
       setFormLoading(false);
     }
@@ -759,10 +869,11 @@ function AdminServicesTab({ isOwner = false }) {
     setDeleteLoading(true);
     try {
       await adminApi.services.delete(deleteTarget.id);
+      toast.success(t('admin.service_deleted'));
       setDeleteTarget(null);
       loadServices();
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : t('common.error'));
+      toast.error(e instanceof ApiError ? e.message : t('common.error'));
     } finally {
       setDeleteLoading(false);
     }
@@ -770,13 +881,13 @@ function AdminServicesTab({ isOwner = false }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
         <div>
-          <h2 className="font-heading font-semibold text-navy text-base">{t('admin.services_title')}</h2>
-          <p className="text-gray-500 text-xs mt-0.5">{t('admin.services_desc')}</p>
+          <h2 className="font-heading font-bold text-navy text-base">{t('admin.services_title')}</h2>
+          <p className="text-slate-600 text-xs mt-0.5">{t('admin.services_desc')}</p>
         </div>
         {!isOwner && (
-          <Button variant="gold" onClick={openCreate} className="!py-1.5 !px-3 !text-xs">
+          <Button variant="gold" onClick={openCreate} className="!py-2 !px-3.5 !text-xs !min-h-[38px]">
             {t('admin.add_service')}
           </Button>
         )}
@@ -785,53 +896,61 @@ function AdminServicesTab({ isOwner = false }) {
       {error && <ErrorBox message={error} onRetry={loadServices} />}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Spinner size="lg" /></div>
+        <AdminServicesSkeleton count={4} />
       ) : (
         <div className="grid sm:grid-cols-2 gap-4">
           {servicesList.map((s) => (
-            <div key={s.id} className="card flex flex-col justify-between">
+            <div
+              key={s.id}
+              className="card flex flex-col justify-between hover:border-teal hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+            >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2">
-                  <h3 className="font-bold text-navy text-sm">
+                  <h3 className="font-heading font-bold text-navy text-sm">
                     {lang === 'en' ? s.name_en : s.name_id}
                   </h3>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                      s.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+                      s.is_active
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
                     {s.is_active ? t('admin.service_active') : t('admin.service_inactive')}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 line-clamp-3 mb-3">
+                <p className="text-xs text-slate-600 line-clamp-3 mb-3 leading-relaxed">
                   {lang === 'en' ? s.description_en : s.description_id}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-xs">
-                <span className="font-extrabold text-navy text-sm">{formatCurrency(s.price)}</span>
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                <span className="font-extrabold text-teal-dark text-sm">{formatCurrency(s.price)}</span>
                 {!isOwner ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => openEdit(s)}
-                      className="text-xs text-navy font-semibold hover:text-gold"
+                      className="inline-flex items-center gap-1 text-xs text-navy font-semibold hover:text-teal-dark transition-colors duration-150"
                     >
-                      ✏️ {t('admin.edit_service')}
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('admin.edit_service')}</span>
                     </button>
                     {s.is_active === 1 && (
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(s)}
-                        className="text-xs text-red-600 font-semibold hover:text-red-800"
+                        className="inline-flex items-center gap-1 text-xs text-red-700 font-semibold hover:text-red-900 transition-colors duration-150"
                       >
-                        🗑️ {t('admin.delete_service')}
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t('admin.delete_service')}</span>
                       </button>
                     )}
                   </div>
                 ) : (
-                  <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-medium">
-                    👁️ {t('owner.badge')}
+                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">
+                    <Eye className="w-3 h-3" aria-hidden="true" />
+                    <span>{t('owner.badge')}</span>
                   </span>
                 )}
               </div>
@@ -876,7 +995,7 @@ function AdminServicesTab({ isOwner = false }) {
             onChange={(e) => setForm({ ...form, description_en: e.target.value })}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               id="s_price"
               type="number"
@@ -897,14 +1016,14 @@ function AdminServicesTab({ isOwner = false }) {
             </Select>
           </div>
 
-          {formErr && <p className="text-red-600 text-xs">{formErr}</p>}
+          {formErr && <p role="alert" className="text-red-700 text-xs font-medium">{formErr}</p>}
 
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={() => setEditModalOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" className="flex-1" disabled={formLoading}>
-              {formLoading ? <Spinner size="sm" /> : t('common.save')}
+            <Button type="submit" variant="primary" className="flex-1" disabled={formLoading} aria-busy={formLoading}>
+              {formLoading ? <><Spinner size="sm" /><span>{t('common.loading')}</span></> : t('common.save')}
             </Button>
           </div>
         </form>
@@ -916,13 +1035,13 @@ function AdminServicesTab({ isOwner = false }) {
         title={t('admin.delete_service')}
         onClose={() => setDeleteTarget(null)}
       >
-        <p className="text-gray-600 text-sm mb-4">{t('admin.confirm_delete_service')}</p>
+        <p className="text-slate-600 text-sm mb-4">{t('admin.confirm_delete_service')}</p>
         <div className="flex gap-3">
           <Button variant="secondary" className="flex-1" onClick={() => setDeleteTarget(null)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="danger" className="flex-1" onClick={handleDelete} disabled={deleteLoading}>
-            {deleteLoading ? <Spinner size="sm" /> : t('admin.delete_service')}
+          <Button variant="danger" className="flex-1" onClick={handleDelete} disabled={deleteLoading} aria-busy={deleteLoading}>
+            {deleteLoading ? <><Spinner size="sm" /><span>{t('common.loading')}</span></> : t('admin.delete_service')}
           </Button>
         </div>
       </Modal>
@@ -1036,6 +1155,7 @@ export default function DashboardPage() {
     };
   }, [allConsultations]);
 
+<<<<<<< Updated upstream
   // Render Khusus Role PEMBIMBING / KONSULTAN AKADEMIK
   if (role === 'consultant') {
     return (
@@ -1046,6 +1166,14 @@ export default function DashboardPage() {
       </div>
     );
   }
+=======
+  const adminTabs = [
+    { id: 'consultations', label: t('dashboard.tab_consultations'), Icon: FileText },
+    { id: 'payments', label: t('dashboard.tab_payments'), Icon: CreditCard },
+    { id: 'settings', label: t('dashboard.tab_settings'), Icon: Building2 },
+    { id: 'services', label: t('dashboard.tab_services'), Icon: Settings },
+  ];
+>>>>>>> Stashed changes
 
   return (
     <div className="min-h-screen bg-cream pt-20">
@@ -1053,10 +1181,10 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="font-heading font-bold text-2xl text-navy">
+            <h1 className="font-heading font-bold text-2xl sm:text-3xl text-navy tracking-tight">
               {t('dashboard.welcome', { name: user?.name?.split(' ')[0] || '' })}
             </h1>
-            <p className="text-gray-500 text-sm mt-0.5">
+            <p className="text-slate-600 text-sm mt-1">
               {role === 'admin'
                 ? 'Portal Manajemen Admin Scientia Advantage'
                 : role === 'consultant'
@@ -1069,118 +1197,121 @@ export default function DashboardPage() {
 
           {role === 'client' && (
             <Button variant="gold" onClick={() => setShowNewModal(true)}>
-              + {t('dashboard.new_consultation')}
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>{t('dashboard.new_consultation')}</span>
             </Button>
           )}
         </div>
 
         {/* Banner Khusus Mode Pemantauan Owner */}
         {role === 'owner' && (
-          <div className="mb-6 rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+          <div className="mb-6 rounded-2xl bg-amber-50 border border-amber-300 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="text-2xl">👑</span>
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
+                <Crown className="w-5 h-5" aria-hidden="true" />
+              </div>
               <div>
-                <h3 className="text-sm font-bold text-amber-900">{t('owner.banner_title')}</h3>
-                <p className="text-xs text-amber-700">{t('owner.banner_desc')}</p>
+                <h3 className="text-sm font-bold text-amber-950">{t('owner.banner_title')}</h3>
+                <p className="text-xs text-amber-900 mt-0.5">{t('owner.banner_desc')}</p>
               </div>
             </div>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
-              {t('owner.badge')}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t('owner.badge')}</span>
             </span>
           </div>
         )}
 
-        {/* 4 Kartu Ringkasan (Target K) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
-          {/* Card 1: Konsultasi Aktif */}
-          <div className="card !p-4 bg-white border border-gray-100 shadow-sm flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl flex-shrink-0">
-              📋
+        {/* 4 Kartu Ringkasan (dengan ikon & warna aksen, hitung naik dari data nyata) */}
+        {loading && allConsultations.length === 0 ? (
+          <DashboardSummarySkeleton />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-8">
+            {/* Card 1: Konsultasi Aktif */}
+            <div className="card !p-4 border-l-4 border-l-teal flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <div className="w-11 h-11 rounded-xl bg-teal-light text-teal-dark flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-slate-600 text-[11px] uppercase tracking-wide font-semibold truncate">
+                  {t('dashboard.card_active_consultations')}
+                </p>
+                <p className="text-navy font-heading font-extrabold text-2xl mt-0.5 leading-none">
+                  <CountUp value={clientMetrics.activeCount} />
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-gray-400 text-[11px] uppercase font-semibold truncate">
-                {t('dashboard.card_active_consultations')}
-              </p>
-              <p className="text-navy font-heading font-extrabold text-xl mt-0.5">
-                {clientMetrics.activeCount}
-              </p>
-            </div>
-          </div>
 
-          {/* Card 2: Pesan Baru */}
-          <div className="card !p-4 bg-white border border-gray-100 shadow-sm flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gold/10 text-gold flex items-center justify-center text-xl flex-shrink-0">
-              💬
+            {/* Card 2: Pesan Baru */}
+            <div className="card !p-4 border-l-4 border-l-navy-mid flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <div className="w-11 h-11 rounded-xl bg-navy/10 text-navy flex items-center justify-center shrink-0">
+                <MessageSquare className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-slate-600 text-[11px] uppercase tracking-wide font-semibold truncate">
+                  {t('dashboard.card_new_messages')}
+                </p>
+                <p className="text-navy font-heading font-extrabold text-2xl mt-0.5 leading-none">
+                  <CountUp value={clientMetrics.unreadMessagesCount} />
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-gray-400 text-[11px] uppercase font-semibold truncate">
-                {t('dashboard.card_new_messages')}
-              </p>
-              <p className="text-navy font-heading font-extrabold text-xl mt-0.5">
-                {clientMetrics.unreadMessagesCount}
-              </p>
-            </div>
-          </div>
 
-          {/* Card 3: Tagihan Menunggu */}
-          <div className="card !p-4 bg-white border border-gray-100 shadow-sm flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-yellow-50 text-yellow-600 flex items-center justify-center text-xl flex-shrink-0">
-              💳
+            {/* Card 3: Tagihan Menunggu */}
+            <div className="card !p-4 border-l-4 border-l-amber-500 flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
+                <CreditCard className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-slate-600 text-[11px] uppercase tracking-wide font-semibold truncate">
+                  {t('dashboard.card_pending_bills')}
+                </p>
+                <p className="text-navy font-heading font-extrabold text-2xl mt-0.5 leading-none">
+                  <CountUp value={clientMetrics.pendingBillsCount} />
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-gray-400 text-[11px] uppercase font-semibold truncate">
-                {t('dashboard.card_pending_bills')}
-              </p>
-              <p className="text-navy font-heading font-extrabold text-xl mt-0.5">
-                {clientMetrics.pendingBillsCount}
-              </p>
-            </div>
-          </div>
 
-          {/* Card 4: Status Terakhir */}
-          <div className="card !p-4 bg-white border border-gray-100 shadow-sm flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal/10 text-teal flex items-center justify-center text-xl flex-shrink-0">
-              ⏱️
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-gray-400 text-[11px] uppercase font-semibold truncate">
-                {t('dashboard.card_latest_status')}
-              </p>
-              {clientMetrics.latestConsultation ? (
-                <div className="mt-1 flex items-center gap-1.5 truncate">
-                  <StatusBadge
-                    status={clientMetrics.latestConsultation.status}
-                    label={t(`status.${clientMetrics.latestConsultation.status}`)}
-                  />
-                </div>
-              ) : (
-                <p className="text-xs text-gray-400 mt-1 italic">-</p>
-              )}
+            {/* Card 4: Status Terakhir */}
+            <div className="card !p-4 border-l-4 border-l-emerald-600 flex items-center gap-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-slate-600 text-[11px] uppercase tracking-wide font-semibold truncate">
+                  {t('dashboard.card_latest_status')}
+                </p>
+                {clientMetrics.latestConsultation ? (
+                  <div className="mt-1.5 flex items-center">
+                    <StatusBadge
+                      status={clientMetrics.latestConsultation.status}
+                      label={t(`status.${clientMetrics.latestConsultation.status}`)}
+                    />
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-600 mt-1 font-medium">-</p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Top Tabs for Admin & Owner */}
         {(role === 'admin' || role === 'owner') && (
-          <div className="flex border-b border-gray-200 mb-6 gap-2 sm:gap-4 overflow-x-auto">
-            {[
-              { id: 'consultations', label: t('dashboard.tab_consultations'), icon: '📋' },
-              { id: 'payments', label: t('dashboard.tab_payments'), icon: '💳' },
-              { id: 'settings', label: t('dashboard.tab_settings'), icon: '🏦' },
-              { id: 'services', label: t('dashboard.tab_services'), icon: '⚙️' },
-            ].map((tab) => (
+          <div className="flex border-b border-slate-200 mb-6 gap-2 sm:gap-4 overflow-x-auto">
+            {adminTabs.map(({ id, label, Icon }) => (
               <button
-                key={tab.id}
+                key={id}
                 type="button"
-                onClick={() => setActiveAdminTab(tab.id)}
-                className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                  activeAdminTab === tab.id
-                    ? 'border-navy text-navy font-bold'
-                    : 'border-transparent text-gray-400 hover:text-navy hover:border-gray-300'
+                onClick={() => setActiveAdminTab(id)}
+                className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors duration-150 ${
+                  activeAdminTab === id
+                    ? 'border-teal text-navy font-bold'
+                    : 'border-transparent text-slate-600 hover:text-navy hover:border-teal/40'
                 }`}
               >
-                <span>{tab.icon}</span>
-                {tab.label}
+                <Icon className={`w-4 h-4 ${activeAdminTab === id ? 'text-teal-dark' : 'text-slate-500'}`} aria-hidden="true" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -1190,25 +1321,25 @@ export default function DashboardPage() {
         {activeAdminTab === 'consultations' && (
           <div className="space-y-4">
             {/* Status Filter Tabs (Target G) & Search */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-sm">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 {STATUS_TABS.map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-150 flex items-center gap-1.5 ${
                       statusTab === tab.key
                         ? 'bg-navy text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        : 'bg-slate-100 text-slate-700 hover:bg-teal-light hover:text-teal-dark'
                     }`}
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                      className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
                         statusTab === tab.key
                           ? 'bg-white/20 text-white'
-                          : 'bg-gray-200 text-gray-700'
+                          : 'bg-white text-slate-700'
                       }`}
                     >
                       {tab.count}
@@ -1224,15 +1355,14 @@ export default function DashboardPage() {
                   placeholder={t('dashboard.search_placeholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="!py-1.5 text-xs"
+                  className="!py-2 text-xs"
+                  rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
                 />
               </div>
             </div>
 
             {/* List Consultations */}
-            {loading && (
-              <div className="flex justify-center py-16"><Spinner size="lg" /></div>
-            )}
+            {loading && <ConsultationListSkeleton count={4} />}
 
             {error && !loading && (
               <ErrorBox message={error} onRetry={loadConsultations} />
@@ -1240,7 +1370,7 @@ export default function DashboardPage() {
 
             {!loading && !error && filteredConsultations.length === 0 && (
               <EmptyState
-                icon="📋"
+                icon={<FileText className="w-7 h-7" aria-hidden="true" />}
                 title={statusTab !== 'all' || searchQuery ? t('dashboard.no_results') : t('dashboard.no_consultations')}
                 description={statusTab === 'all' && !searchQuery ? t('dashboard.no_consultations_desc') : ''}
                 action={

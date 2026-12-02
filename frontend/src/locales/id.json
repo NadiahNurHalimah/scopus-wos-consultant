@@ -26,7 +26,10 @@
     "cta": "Konsultasi Sekarang",
     "cta2": "Lihat Layanan",
     "image_placeholder": "Tempat Gambar Ilustrasi",
-    "image_sub": "Pendampingan Publikasi Ilmiah Scopus & Web of Science"
+    "image_sub": "Pendampingan Publikasi Ilmiah Scopus & Web of Science",
+    "pill_indexed": "Standar Scopus & WoS",
+    "pill_confidential": "Kerahasiaan Naskah",
+    "pill_transparent": "Progres Transparan"
   },
   "why": {
     "title": "Kenapa Memilih Kami",
@@ -337,7 +340,9 @@
     "table_status": "Status",
     "table_date": "Tanggal",
     "table_actions": "Aksi",
-    "verified_by": "Diverifikasi oleh"
+    "verified_by": "Diverifikasi oleh",
+    "approve_success": "Pembayaran berhasil disetujui",
+    "reject_success": "Pembayaran berhasil ditolak"
   },
   "messages": {
     "title": "Diskusi & Catatan Reviu",
@@ -353,7 +358,8 @@
     "refresh": "Segarkan",
     "download_attachment": "Unduh Lampiran",
     "char_count": "{{count}} / 2000 karakter",
-    "file_size_error": "Ukuran lampiran melebihi 5 MB"
+    "file_size_error": "Ukuran lampiran melebihi 5 MB",
+    "sent_success": "Pesan berhasil dikirim"
   },
   "admin": {
     "settings_title": "Pengaturan Rekening Transfer",
@@ -486,6 +492,7 @@
     "close": "Tutup",
     "yes": "Ya",
     "no": "Tidak",
-    "idr": "Rp"
+    "idr": "Rp",
+    "dismiss": "Tutup notifikasi"
   }
 }

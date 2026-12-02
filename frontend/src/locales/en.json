@@ -26,7 +26,10 @@
     "cta": "Consult Now",
     "cta2": "View Services",
     "image_placeholder": "Illustration Placeholder",
-    "image_sub": "Scientific Publication Assistance for Scopus & Web of Science"
+    "image_sub": "Scientific Publication Assistance for Scopus & Web of Science",
+    "pill_indexed": "Scopus & WoS Standards",
+    "pill_confidential": "Manuscript Confidentiality",
+    "pill_transparent": "Transparent Progress"
   },
   "why": {
     "title": "Why Choose Us",
@@ -337,7 +340,9 @@
     "table_status": "Status",
     "table_date": "Date",
     "table_actions": "Actions",
-    "verified_by": "Verified by"
+    "verified_by": "Verified by",
+    "approve_success": "Payment approved successfully",
+    "reject_success": "Payment rejected"
   },
   "messages": {
     "title": "Discussion & Review Notes",
@@ -353,7 +358,8 @@
     "refresh": "Refresh",
     "download_attachment": "Download Attachment",
     "char_count": "{{count}} / 2000 characters",
-    "file_size_error": "Attachment size exceeds 5 MB"
+    "file_size_error": "Attachment size exceeds 5 MB",
+    "sent_success": "Message sent successfully"
   },
   "admin": {
     "settings_title": "Transfer Account Settings",
@@ -486,6 +492,7 @@
     "close": "Close",
     "yes": "Yes",
     "no": "No",
-    "idr": "IDR"
+    "idr": "IDR",
+    "dismiss": "Dismiss notification"
   }
 }

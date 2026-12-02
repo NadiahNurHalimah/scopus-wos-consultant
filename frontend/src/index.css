@@ -22,58 +22,121 @@
 }
 
 @layer components {
+  /* Tombol sekunder bernuansa navy (aksi standar) */
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3
            bg-navy text-white font-heading font-semibold text-sm rounded-lg
            min-h-[44px] min-w-[44px]
-           hover:bg-navy-light active:bg-navy-dark
+           hover:bg-navy-mid hover:-translate-y-0.5 hover:shadow-md
+           active:translate-y-0 active:bg-navy-dark
            transition-all duration-200 ease-out
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2
-           disabled:opacity-50 disabled:cursor-not-allowed;
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none;
   }
+
+  /* Tombol berkontur navy di atas latar terang */
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3
-           bg-transparent border-2 border-navy text-navy font-heading font-semibold text-sm rounded-lg
+           bg-white border-2 border-navy text-navy font-heading font-semibold text-sm rounded-lg
            min-h-[44px] min-w-[44px]
-           hover:bg-navy hover:text-white
+           hover:bg-navy-mid hover:border-navy-mid hover:text-white hover:-translate-y-0.5 hover:shadow-sm
+           active:translate-y-0
            transition-all duration-200 ease-out
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2
-           disabled:opacity-50 disabled:cursor-not-allowed;
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none;
   }
+
+  /* Tombol putih berkontur di atas latar navy/gelap (Hero sekunder) */
+  .btn-outline-white {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3
+           bg-transparent border-2 border-white/80 text-white font-heading font-semibold text-sm rounded-lg
+           min-h-[44px] min-w-[44px]
+           hover:bg-white/15 hover:border-white hover:-translate-y-0.5 hover:shadow-md
+           active:translate-y-0
+           transition-all duration-200 ease-out
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-light focus-visible:ring-offset-2 focus-visible:ring-offset-navy
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0;
+  }
+
+  /* HANYA untuk tombol ajakan utama (maksimal satu per layar) — teks navy #0F2A4A di atas #E0A92F (rasio 6.82:1) */
   .btn-gold {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3
-           bg-gold text-white font-heading font-semibold text-sm rounded-lg
+           bg-gold text-navy font-heading font-bold text-sm rounded-lg shadow-sm
            min-h-[44px] min-w-[44px]
-           hover:bg-gold-dark active:bg-gold-dark
+           hover:bg-gold-hover hover:-translate-y-0.5 hover:shadow-md
+           active:translate-y-0
            transition-all duration-200 ease-out
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2
-           disabled:opacity-50 disabled:cursor-not-allowed;
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none;
   }
+
+  /* Tombol destruktif — red-700 (6.47:1) ke red-600 (4.83:1) */
   .btn-danger {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3
-           bg-red-600 text-white font-heading font-semibold text-sm rounded-lg
+           bg-red-700 text-white font-heading font-semibold text-sm rounded-lg
            min-h-[44px] min-w-[44px]
-           hover:bg-red-700
-           transition-all duration-200
-           disabled:opacity-50 disabled:cursor-not-allowed;
+           hover:bg-red-600 hover:-translate-y-0.5 hover:shadow-md
+           active:translate-y-0
+           transition-all duration-200 ease-out
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none;
   }
+
+  /* Input formulir dengan garis fokus teal */
   .input {
-    @apply w-full px-4 py-3 rounded-lg border border-gray-300 bg-white text-navy
-           text-sm font-body placeholder-gray-400
-           focus:outline-none focus:ring-2 focus:ring-navy focus:border-transparent
-           transition-shadow duration-150
-           disabled:bg-gray-100 disabled:cursor-not-allowed;
+    @apply w-full px-4 py-3 rounded-lg border border-slate-300 bg-white text-navy
+           text-sm font-body placeholder-slate-400
+           focus:outline-none focus:border-teal focus:ring-2 focus:ring-teal/35
+           transition-colors duration-150
+           disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed;
   }
+
   .card {
-    @apply bg-white rounded-2xl shadow-sm border border-gray-100 p-6;
+    @apply bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6;
   }
+
   .section-title {
-    @apply font-heading font-bold text-2xl md:text-3xl text-navy;
+    @apply font-heading font-bold text-2xl md:text-3xl text-navy tracking-tight;
   }
+
   .section-subtitle {
-    @apply text-gray-500 text-sm md:text-base mt-2 max-w-xl;
+    @apply text-slate-600 text-sm md:text-base mt-2 max-w-xl leading-relaxed;
   }
+
   .label {
-    @apply block text-sm font-medium text-navy mb-1;
+    @apply block text-sm font-semibold text-navy mb-1.5;
+  }
+
+  /* Scroll reveal transitions */
+  .reveal-hidden {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .reveal-visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Matikan animasi & transisi bagi pengguna yang memilih prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-hidden,
+  .reveal-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
