@@ -1,6 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { consultations as consultApi, ApiError } from '../../lib/api';
+import {
+  Ban,
+  Check,
+  CreditCard,
+  Download,
+  FileText,
+  Hourglass,
+  MessageSquare,
+  Package,
+  PenLine,
+  Star,
+  UserPlus,
+  X,
+  Zap,
+} from 'lucide-react';
+import { admin as adminApi, consultations as consultApi, ApiError } from '../../lib/api';
 import { Button, Modal, Textarea, Input, Select, Spinner } from '../ui';
 
 export default function ActionButtonsBar({
@@ -29,17 +44,41 @@ export default function ActionButtonsBar({
 
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
   const [completeNotes, setCompleteNotes] = useState('');
+  const [completePublicNote, setCompletePublicNote] = useState('');
+  const [completeIsPublic, setCompleteIsPublic] = useState(true);
   const [completing, setCompleting] = useState(false);
   const [completeErr, setCompleteErr] = useState('');
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [consultantIdInput, setConsultantIdInput] = useState('');
+  const [consultantsList, setConsultantsList] = useState([]);
+  const [loadingConsultants, setLoadingConsultants] = useState(false);
+  const [consultantsLoadErr, setConsultantsLoadErr] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [assignErr, setAssignErr] = useState('');
+
+  useEffect(() => {
+    if (!assignModalOpen || role !== 'admin') return;
+    const initialId = consultation.consultant_id || consultation.preferred_consultant_id || '';
+    setConsultantIdInput(initialId ? String(initialId) : '');
+    setAssignErr('');
+    setLoadingConsultants(true);
+    setConsultantsLoadErr(false);
+    adminApi
+      .consultants()
+      .then((res) => setConsultantsList(res.data || []))
+      .catch(() => {
+        setConsultantsList([]);
+        setConsultantsLoadErr(true);
+      })
+      .finally(() => setLoadingConsultants(false));
+  }, [assignModalOpen, role, consultation.consultant_id, consultation.preferred_consultant_id]);
 
   const [adminStatusModalOpen, setAdminStatusModalOpen] = useState(false);
   const [manualStatus, setManualStatus] = useState('');
   const [manualNotes, setManualNotes] = useState('');
+  const [manualPublicNote, setManualPublicNote] = useState('');
+  const [manualIsPublic, setManualIsPublic] = useState(true);
   const [updatingManual, setUpdatingManual] = useState(false);
   const [manualErr, setManualErr] = useState('');
 
@@ -121,9 +160,13 @@ export default function ActionButtonsBar({
       await consultApi.updateStatus(consultation.id, {
         status: 'completed',
         notes: completeNotes.trim() || 'Konsultasi dan bimbingan naskah telah diselesaikan.',
+        public_note: completePublicNote.trim() || undefined,
+        is_public: completeIsPublic,
       });
       setCompleteModalOpen(false);
       setCompleteNotes('');
+      setCompletePublicNote('');
+      setCompleteIsPublic(true);
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       setCompleteErr(err instanceof ApiError ? err.message : t('common.error'));
@@ -160,10 +203,14 @@ export default function ActionButtonsBar({
       await consultApi.updateStatus(consultation.id, {
         status: manualStatus,
         notes: manualNotes.trim() || undefined,
+        public_note: manualPublicNote.trim() || undefined,
+        is_public: manualIsPublic,
       });
       setAdminStatusModalOpen(false);
       setManualStatus('');
       setManualNotes('');
+      setManualPublicNote('');
+      setManualIsPublic(true);
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       setManualErr(err instanceof ApiError ? err.message : t('common.error'));
@@ -173,7 +220,7 @@ export default function ActionButtonsBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
       <div className="flex flex-wrap items-center gap-2">
         {/* AKSI STATUS = SUBMITTED */}
         {status === 'submitted' && (
@@ -188,7 +235,7 @@ export default function ActionButtonsBar({
                   setCancelModalOpen(true);
                 }}
               >
-                🚫 {t('consultation.cancel_btn', 'Batalkan Pengajuan')}
+                <Ban className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>{t('consultation.cancel_btn', 'Batalkan Pengajuan')}</span>
               </Button>
             )}
 
@@ -202,7 +249,7 @@ export default function ActionButtonsBar({
                     setAcceptModalOpen(true);
                   }}
                 >
-                  ✓ Terima Bimbingan
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Terima Bimbingan</span>
                 </Button>
                 <Button
                   variant="danger"
@@ -213,7 +260,7 @@ export default function ActionButtonsBar({
                     setCancelModalOpen(true);
                   }}
                 >
-                  ✕ Tolak Pengajuan
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Tolak Pengajuan</span>
                 </Button>
               </>
             )}
@@ -233,7 +280,7 @@ export default function ActionButtonsBar({
                     setProceedPaymentModalOpen(true);
                   }}
                 >
-                  💳 Terbitkan Tagihan Pembayaran
+                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Terbitkan Tagihan Pembayaran</span>
                 </Button>
                 <Button
                   variant="danger"
@@ -244,7 +291,7 @@ export default function ActionButtonsBar({
                     setCancelModalOpen(true);
                   }}
                 >
-                  ✕ Batalkan
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Batalkan</span>
                 </Button>
               </>
             )}
@@ -259,7 +306,7 @@ export default function ActionButtonsBar({
                   setCancelModalOpen(true);
                 }}
               >
-                🚫 Batalkan Konsultasi
+                <Ban className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Batalkan Konsultasi</span>
               </Button>
             )}
           </>
@@ -275,7 +322,7 @@ export default function ActionButtonsBar({
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('payment-section')}
                 >
-                  💳 Bayar / Unggah Bukti Transfer
+                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Bayar / Unggah Bukti Transfer</span>
                 </Button>
                 <Button
                   variant="danger"
@@ -286,14 +333,14 @@ export default function ActionButtonsBar({
                     setCancelModalOpen(true);
                   }}
                 >
-                  🚫 Batalkan Konsultasi
+                  <Ban className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Batalkan Konsultasi</span>
                 </Button>
               </>
             )}
 
             {role === 'consultant' && (
-              <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 font-medium">
-                ⏳ Menunggu verifikasi pembayaran klien
+              <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 font-medium">
+                <Hourglass className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Menunggu verifikasi pembayaran klien</span>
               </span>
             )}
           </>
@@ -309,14 +356,14 @@ export default function ActionButtonsBar({
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('review-section')}
                 >
-                  ✍️ Tulis Review Naskah
+                  <PenLine className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Tulis Review Naskah</span>
                 </Button>
                 <Button
                   variant="secondary"
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('final-deliverable-section')}
                 >
-                  📦 Unggah Hasil Akhir
+                  <Package className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Unggah Hasil Akhir</span>
                 </Button>
                 <Button
                   variant="primary"
@@ -327,7 +374,7 @@ export default function ActionButtonsBar({
                     setCompleteModalOpen(true);
                   }}
                 >
-                  ✓ Tandai Selesai
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Tandai Selesai</span>
                 </Button>
               </>
             )}
@@ -339,14 +386,14 @@ export default function ActionButtonsBar({
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('manuscript-section')}
                 >
-                  📄 Unggah Revisi Naskah
+                  <FileText className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Unggah Revisi Naskah</span>
                 </Button>
                 <Button
                   variant="secondary"
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('chat-section')}
                 >
-                  💬 Diskusi Chat
+                  <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Diskusi Chat</span>
                 </Button>
               </>
             )}
@@ -363,14 +410,14 @@ export default function ActionButtonsBar({
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('final-deliverable-section')}
                 >
-                  ⬇ Unduh Hasil Akhir
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Unduh Hasil Akhir</span>
                 </Button>
                 <Button
                   variant="secondary"
                   className="!py-1.5 !px-3.5 !text-xs font-semibold"
                   onClick={() => scrollToSection('rating-section')}
                 >
-                  ⭐ Beri Ulasan & Rating
+                  <Star className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Beri Ulasan & Rating</span>
                 </Button>
               </>
             )}
@@ -381,7 +428,7 @@ export default function ActionButtonsBar({
                 className="!py-1.5 !px-3.5 !text-xs font-semibold"
                 onClick={() => scrollToSection('final-deliverable-section')}
               >
-                📦 Kelola Hasil Akhir
+                <Package className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Kelola Hasil Akhir</span>
               </Button>
             )}
           </>
@@ -389,8 +436,8 @@ export default function ActionButtonsBar({
 
         {/* AKSI STATUS = CANCELLED */}
         {status === 'cancelled' && (
-          <span className="text-xs text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 font-medium">
-            🚫 Konsultasi telah dibatalkan
+          <span className="inline-flex items-center gap-1.5 text-xs text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 font-medium">
+            <Ban className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Konsultasi telah dibatalkan</span>
           </span>
         )}
       </div>
@@ -403,14 +450,14 @@ export default function ActionButtonsBar({
             className="!py-1.5 !px-3 !text-xs font-medium"
             onClick={() => setAssignModalOpen(true)}
           >
-            👤 Tugaskan Pembimbing
+            <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Tugaskan Pembimbing</span>
           </Button>
           <Button
             variant="gold"
             className="!py-1.5 !px-3 !text-xs font-medium"
             onClick={() => setAdminStatusModalOpen(true)}
           >
-            ⚡ Ubah Status
+            <Zap className="w-4 h-4 shrink-0" aria-hidden="true" /> <span>Ubah Status</span>
           </Button>
         </div>
       )}
@@ -422,7 +469,7 @@ export default function ActionButtonsBar({
         onClose={() => setCancelModalOpen(false)}
       >
         <div className="space-y-4">
-          <p className="text-gray-600 text-xs sm:text-sm">
+          <p className="text-slate-700 text-xs sm:text-sm">
             {role === 'consultant'
               ? 'Apakah Anda yakin ingin menolak pengajuan bimbingan ini? Alasan penolakan akan dikirimkan kepada klien.'
               : 'Apakah Anda yakin ingin membatalkan pengajuan konsultasi ini? Tindakan ini tidak dapat dibatalkan.'}
@@ -473,9 +520,9 @@ export default function ActionButtonsBar({
         onClose={() => setAcceptModalOpen(false)}
       >
         <div className="space-y-4">
-          <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
+          <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
             Dengan menerima pengajuan ini, Anda akan ditugaskan secara resmi sebagai pembimbing untuk naskah{' '}
-            <strong className="text-navy font-bold">"{consultation.manuscript_title}"</strong>.
+            <strong className="text-navy font-bold">&ldquo;{consultation.manuscript_title}&rdquo;</strong>.
             Status konsultasi akan berpindah ke <strong className="text-navy font-semibold">Ditinjau</strong>.
           </p>
 
@@ -510,7 +557,7 @@ export default function ActionButtonsBar({
         onClose={() => setProceedPaymentModalOpen(false)}
       >
         <div className="space-y-4">
-          <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
+          <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
             Anda telah selesai memeriksa kelengkapan pengajuan naskah awal. Langkah selanjutnya adalah menerbitkan tagihan pembayaran kepada klien untuk memulai proses konsultasi.
           </p>
 
@@ -545,7 +592,7 @@ export default function ActionButtonsBar({
         onClose={() => setCompleteModalOpen(false)}
       >
         <div className="space-y-4">
-          <p className="text-gray-700 text-xs sm:text-sm leading-relaxed">
+          <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
             Apakah semua sesi bimbingan, catatan revisi, dan laporan review akhir telah tuntas disampaikan kepada klien?
             Setelah status diubah menjadi <strong className="text-emerald-700">Selesai</strong>, ruang diskusi akan ditutup dan klien dapat memberikan ulasan.
           </p>
@@ -562,6 +609,32 @@ export default function ActionButtonsBar({
               className="text-xs !min-h-[70px]"
             />
           </div>
+
+          <div>
+            <label htmlFor="complete_public_note" className="block text-xs font-semibold text-navy mb-1">
+              {t('consultation.public_note_label')}
+            </label>
+            <Textarea
+              id="complete_public_note"
+              value={completePublicNote}
+              onChange={(e) => setCompletePublicNote(e.target.value)}
+              placeholder={t('consultation.public_note_placeholder')}
+              className="text-xs !min-h-[60px]"
+            />
+          </div>
+
+          <label className="flex items-start gap-2 text-xs text-navy cursor-pointer">
+            <input
+              type="checkbox"
+              checked={completeIsPublic}
+              onChange={(e) => setCompleteIsPublic(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-teal focus:ring-teal"
+            />
+            <span>
+              <span className="font-semibold block">{t('consultation.is_public_label')}</span>
+              <span className="text-slate-500">{t('consultation.is_public_hint')}</span>
+            </span>
+          </label>
 
           {completeErr && <p className="text-xs text-red-600 font-medium">{completeErr}</p>}
 
@@ -590,20 +663,67 @@ export default function ActionButtonsBar({
       {/* ── MODAL: ASSIGN KONSULTAN (ADMIN) ─────────────────────────────── */}
       <Modal
         open={assignModalOpen}
-        title="Tugaskan Pembimbing"
+        title={t('consultation.assign_modal_title')}
         onClose={() => setAssignModalOpen(false)}
       >
         <form onSubmit={handleAdminAssign} className="space-y-4">
-          <Input
-            id="consultant_id_input"
-            label="ID Konsultan / Pembimbing"
-            type="number"
-            min="1"
-            value={consultantIdInput}
-            onChange={(e) => setConsultantIdInput(e.target.value)}
-            placeholder="Masukkan User ID Konsultan..."
-            required
-          />
+          {consultation.preferred_consultant_name && (
+            <div className="p-2.5 rounded-lg bg-teal-light/60 border border-teal/30 text-xs text-navy">
+              <span className="font-semibold">{t('session.preferred_consultant')}:</span>{' '}
+              <span className="font-bold text-teal-dark">{consultation.preferred_consultant_name}</span>
+            </div>
+          )}
+          {loadingConsultants ? (
+            <div className="flex items-center gap-2 py-3 text-xs text-slate-600">
+              <Spinner size="sm" />
+              <span>{t('common.loading')}</span>
+            </div>
+          ) : !consultantsLoadErr && consultantsList.length > 0 ? (
+            <Select
+              id="consultant_id_select"
+              label={t('consultation.consultant_select_label')}
+              value={consultantIdInput}
+              onChange={(e) => setConsultantIdInput(e.target.value)}
+              required
+            >
+              <option value="">{t('consultation.consultant_select_placeholder')}</option>
+              {consultantsList.map((c) => {
+                const availLabel = c.is_available
+                  ? t('consultation.consultant_available')
+                  : t('consultation.consultant_busy');
+                const fieldPart = c.research_field ? ` — ${c.research_field}` : '';
+                const prefMark =
+                  consultation.preferred_consultant_id && Number(c.id) === Number(consultation.preferred_consultant_id)
+                    ? ` [${t('session.client_preferred_tag')}]`
+                    : '';
+                return (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                    {fieldPart} ({availLabel} · {c.active_consultations_count}{' '}
+                    {t('consultation.active_short')}){prefMark}
+                  </option>
+                );
+              })}
+            </Select>
+          ) : (
+            <div className="space-y-2">
+              {!consultantsLoadErr && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {t('consultation.no_consultants_found')}
+                </p>
+              )}
+              <Input
+                id="consultant_id_input"
+                label={t('consultation.consultant_id_label')}
+                type="number"
+                min="1"
+                value={consultantIdInput}
+                onChange={(e) => setConsultantIdInput(e.target.value)}
+                placeholder={t('consultation.consultant_id_placeholder')}
+                required
+              />
+            </div>
+          )}
 
           {assignErr && <p className="text-xs text-red-600 font-medium">{assignErr}</p>}
 
@@ -614,15 +734,22 @@ export default function ActionButtonsBar({
               className="!py-1.5 !px-4 !text-xs"
               onClick={() => setAssignModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               variant="primary"
-              disabled={assigning}
+              disabled={assigning || loadingConsultants || !consultantIdInput.trim()}
               className="!py-1.5 !px-4 !text-xs font-semibold"
             >
-              {assigning ? <><Spinner size="sm" />Menyimpan...</> : 'Simpan Penugasan'}
+              {assigning ? (
+                <>
+                  <Spinner size="sm" />
+                  Menyimpan...
+                </>
+              ) : (
+                'Simpan Penugasan'
+              )}
             </Button>
           </div>
         </form>
@@ -668,6 +795,32 @@ export default function ActionButtonsBar({
               className="text-xs !min-h-[70px]"
             />
           </div>
+
+          <div>
+            <label htmlFor="admin_public_note_input" className="block text-xs font-semibold text-navy mb-1">
+              {t('consultation.public_note_label')}
+            </label>
+            <Textarea
+              id="admin_public_note_input"
+              value={manualPublicNote}
+              onChange={(e) => setManualPublicNote(e.target.value)}
+              placeholder={t('consultation.public_note_placeholder')}
+              className="text-xs !min-h-[60px]"
+            />
+          </div>
+
+          <label className="flex items-start gap-2 text-xs text-navy cursor-pointer">
+            <input
+              type="checkbox"
+              checked={manualIsPublic}
+              onChange={(e) => setManualIsPublic(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-teal focus:ring-teal"
+            />
+            <span>
+              <span className="font-semibold block">{t('consultation.is_public_label')}</span>
+              <span className="text-slate-500">{t('consultation.is_public_hint')}</span>
+            </span>
+          </label>
 
           {manualErr && <p className="text-xs text-red-600 font-medium">{manualErr}</p>}
 

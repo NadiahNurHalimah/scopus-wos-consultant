@@ -1,6 +1,20 @@
 import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertTriangle,
+  Check,
+  ClipboardList,
+  FileCheck,
+  FileText,
+  Paperclip,
+  PenTool,
+  Pin,
+  Target,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { consultations as consultApi, ApiError } from '../../lib/api';
+import { useToast } from '../../context/ToastContext';
 import { Button, Textarea, Select, Spinner } from '../ui';
 
 function formatDate(d) {
@@ -21,25 +35,26 @@ function VerdictBadge({ verdict }) {
     revision_needed: {
       label: 'Perlu Revisi',
       classes: 'bg-rose-50 text-rose-700 border-rose-200',
-      icon: '⚠️',
+      Icon: AlertTriangle,
     },
     approved: {
       label: 'Disetujui',
       classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      icon: '✓',
+      Icon: Check,
     },
     reviewed: {
       label: 'Selesai Ditinjau',
-      classes: 'bg-blue-50 text-blue-700 border-blue-200',
-      icon: '📝',
+      classes: 'bg-sky-50 text-sky-800 border-sky-200',
+      Icon: FileCheck,
     },
   };
   const item = map[verdict] || map.reviewed;
+  const BadgeIcon = item.Icon;
   return (
     <span
       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${item.classes}`}
     >
-      <span>{item.icon}</span>
+      <BadgeIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>{item.label}</span>
     </span>
   );
@@ -54,6 +69,7 @@ export default function ReviewPanel({
   onReviewSubmitted,
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [showForm, setShowForm] = useState(false);
   const [manuscriptId, setManuscriptId] = useState('');
   const [verdict, setVerdict] = useState('reviewed');
@@ -76,8 +92,15 @@ export default function ReviewPanel({
     setError('');
     const f = e.target.files[0];
     if (!f) return;
+    const ext = '.' + f.name.split('.').pop().toLowerCase();
+    if (!['.pdf', '.docx'].includes(ext)) {
+      setError('Hanya file PDF atau DOCX yang diizinkan');
+      setAttachment(null);
+      return;
+    }
     if (f.size > 10 * 1024 * 1024) {
       setError('Ukuran file lampiran review maksimal 10 MB');
+      setAttachment(null);
       return;
     }
     setAttachment(f);
@@ -134,21 +157,21 @@ export default function ReviewPanel({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : 'Gagal mengunduh lampiran review');
+      toast.error(err instanceof ApiError ? err.message : 'Gagal mengunduh lampiran review');
     } finally {
       setDownloadingAtt(null);
     }
   }
 
   return (
-    <div id="review-section" className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-sm space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+    <div id="review-section" className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
         <div>
           <h2 className="font-heading font-bold text-navy text-lg sm:text-xl flex items-center gap-2">
-            <span>📋</span>
+            <ClipboardList className="w-5 h-5 text-teal-dark shrink-0" aria-hidden="true" />
             <span>{t('review.title')}</span>
           </h2>
-          <p className="text-gray-500 text-xs mt-0.5">{t('review.subtitle')}</p>
+          <p className="text-slate-600 text-xs mt-0.5">{t('review.subtitle')}</p>
         </div>
 
         {canSubmitReview && (
@@ -163,19 +186,29 @@ export default function ReviewPanel({
               }
             }}
           >
-            {showForm ? '✕ Tutup Form' : `✍️ ${t('review.btn_add_review')}`}
+            {showForm ? (
+              <>
+                <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Tutup Form</span>
+              </>
+            ) : (
+              <>
+                <PenTool className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('review.form_title')}</span>
+              </>
+            )}
           </Button>
         )}
       </div>
 
       {/* Form Review untuk Konsultan */}
       {showForm && canSubmitReview && (
-        <form onSubmit={handleSubmit} className="bg-cream/60 border border-gold/30 rounded-2xl p-5 space-y-4 animate-fade-in">
-          <div className="border-b border-gold/20 pb-2">
+        <form onSubmit={handleSubmit} className="bg-cream/60 border border-teal/30 rounded-2xl p-5 space-y-4 animate-fade-in">
+          <div className="border-b border-teal/20 pb-2">
             <h3 className="font-heading font-semibold text-navy text-sm">
               Form Review & Evaluasi Naskah
             </h3>
-            <p className="text-gray-500 text-xs">
+            <p className="text-slate-600 text-xs">
               Berikan evaluasi mendalam, rekomendasi kuartil/jurnal, dan catatan revisi untuk klien.
             </p>
           </div>
@@ -266,9 +299,9 @@ export default function ReviewPanel({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.docx,.doc,.zip"
+              accept=".pdf,.docx"
               onChange={handleFileChange}
-              className="block w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-navy file:text-white hover:file:bg-navy/90 cursor-pointer"
+              className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-navy file:text-white hover:file:bg-navy/90 cursor-pointer"
             />
           </div>
 
@@ -297,12 +330,12 @@ export default function ReviewPanel({
 
       {/* Review List */}
       {!reviews || reviews.length === 0 ? (
-        <div className="text-center py-8 bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
-          <span className="text-3xl block mb-2">📑</span>
-          <p className="text-gray-500 text-xs font-medium">{t('review.no_reviews')}</p>
+        <div className="text-center py-8 bg-slate-50/50 rounded-xl border border-dashed border-slate-200/80">
+          <FileText className="w-8 h-8 text-teal-dark mx-auto mb-2" aria-hidden="true" />
+          <p className="text-slate-600 text-xs font-medium">{t('review.no_reviews')}</p>
           {canSubmitReview && (
-            <p className="text-gray-400 text-[11px] mt-1">
-              Klik tombol "Beri Review Naskah" di atas untuk mengirimkan evaluasi.
+            <p className="text-slate-600 text-[11px] mt-1">
+              Klik tombol &ldquo;Beri Review Naskah&rdquo; di atas untuk mengirimkan evaluasi.
             </p>
           )}
         </div>
@@ -311,21 +344,21 @@ export default function ReviewPanel({
           {reviews.map((rev) => (
             <div
               key={rev.id}
-              className="bg-cream/40 rounded-2xl border border-gray-200 p-4 sm:p-5 space-y-3 hover:border-navy/20 transition-colors"
+              className="bg-cream/40 rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-3 hover:border-teal/40 transition-colors"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/80 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-navy text-gold flex items-center justify-center font-bold text-xs shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center font-bold text-xs shrink-0">
                     {rev.reviewer_name?.slice(0, 1) || 'K'}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-navy">{rev.reviewer_name}</span>
-                      <span className="text-[10px] font-semibold bg-gold/15 text-gold px-2 py-0.5 rounded">
+                      <span className="text-[10px] font-semibold bg-teal-light text-teal-dark px-2 py-0.5 rounded">
                         {rev.reviewer_role === 'consultant' ? 'Pembimbing' : rev.reviewer_role}
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 mt-0.5">
+                    <p className="text-[11px] text-slate-600 mt-0.5">
                       {formatDate(rev.created_at)}
                       {rev.manuscript_version && (
                         <span> · Meninjau Versi {rev.manuscript_version} ({rev.manuscript_name})</span>
@@ -341,10 +374,10 @@ export default function ReviewPanel({
               <div className="space-y-3 text-xs sm:text-sm">
                 <div>
                   <h4 className="text-xs font-bold text-navy uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                    <span>📌</span>
+                    <Pin className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
                     <span>{t('review.summary_label')}</span>
                   </h4>
-                  <p className="text-gray-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-gray-100">
+                  <p className="text-slate-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-slate-200/80">
                     {rev.summary}
                   </p>
                 </div>
@@ -352,10 +385,10 @@ export default function ReviewPanel({
                 {rev.improvement_points && (
                   <div>
                     <h4 className="text-xs font-bold text-navy uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                      <span>🛠️</span>
-                      <span>{t('review.improvement_points_label')}</span>
+                      <Wrench className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+                      <span>{t('review.points_label')}</span>
                     </h4>
-                    <p className="text-gray-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-gray-100">
+                    <p className="text-slate-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-slate-200/80">
                       {rev.improvement_points}
                     </p>
                   </div>
@@ -364,10 +397,10 @@ export default function ReviewPanel({
                 {rev.journal_recommendations && (
                   <div>
                     <h4 className="text-xs font-bold text-navy uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                      <span>🎯</span>
-                      <span>{t('review.journal_recommendations_label')}</span>
+                      <Target className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+                      <span>{t('review.journal_rec_label')}</span>
                     </h4>
-                    <p className="text-gray-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-gray-100">
+                    <p className="text-slate-700 whitespace-pre-wrap leading-relaxed bg-white/70 rounded-xl p-3 border border-slate-200/80">
                       {rev.journal_recommendations}
                     </p>
                   </div>
@@ -379,15 +412,15 @@ export default function ReviewPanel({
                       type="button"
                       onClick={() => downloadAttachment(rev.id, rev.attachment_name)}
                       disabled={downloadingAtt === rev.id}
-                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-gray-200 text-navy hover:text-gold hover:border-gold/40 text-xs font-semibold shadow-xs transition-all"
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200/80 text-navy hover:text-teal-dark hover:border-teal text-xs font-semibold shadow-xs transition-all"
                     >
                       {downloadingAtt === rev.id ? (
                         <Spinner size="sm" />
                       ) : (
                         <>
-                          <span>📎</span>
-                          <span>{t('review.download_attachment')}</span>
-                          <span className="text-gray-400 font-normal">({rev.attachment_name || 'File Catatan'})</span>
+                          <Paperclip className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+                          <span>{t('messages.download_attachment')}</span>
+                          <span className="text-slate-600 font-normal">({rev.attachment_name || 'File Catatan'})</span>
                         </>
                       )}
                     </button>

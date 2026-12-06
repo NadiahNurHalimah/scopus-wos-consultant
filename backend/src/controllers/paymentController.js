@@ -3,7 +3,13 @@ const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
 const pool = require('../config/db');
-
+const {
+  notifyPaymentProofUploaded,
+  notifyPaymentVerified,
+  getUserContact,
+} = require('../services/emailService');
+const { streamInvoicePdf } = require('../services/invoiceService');
+const { ensurePaymentForConsultation } = require('../services/paymentHelper');
 // Folder penyimpanan bukti pembayaran
 const UPLOAD_PAYMENTS_DIR = path.join(__dirname, '..', '..', 'uploads', 'payments');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -85,15 +91,18 @@ async function uploadPaymentProof(req, res) {
     return res.status(403).json({ message: 'Anda tidak memiliki akses ke konsultasi ini' });
   }
 
-  // 2. Cek tagihan payment untuk konsultasi ini (ambil yang terbaru)
+  // 2. Cek tagihan payment untuk konsultasi ini (pulihkan otomatis bila konsultasi lama belum memiliki baris payments)
   const [pRows] = await pool.query(
     'SELECT * FROM payments WHERE consultation_id = ? ORDER BY id DESC LIMIT 1',
     [consultationId]
   );
-  if (pRows.length === 0) {
+  let payment = pRows[0] || null;
+  if (!payment && consultation.status !== 'cancelled') {
+    payment = await ensurePaymentForConsultation(consultationId);
+  }
+  if (!payment) {
     return res.status(404).json({ message: 'Tagihan pembayaran tidak ditemukan untuk konsultasi ini' });
   }
-  const payment = pRows[0];
 
   // Jika sudah paid, tidak boleh upload ulang bukti
   if (payment.status === 'paid') {
@@ -146,6 +155,17 @@ async function uploadPaymentProof(req, res) {
     await conn.commit();
 
     const [updatedP] = await pool.query('SELECT * FROM payments WHERE id = ?', [payment.id]);
+
+    // Notifikasi email non-blocking ke admin: bukti bayar menunggu verifikasi
+    const proofClient = await getUserContact(consultation.client_id);
+    if (proofClient) {
+      notifyPaymentProofUploaded({
+        consultation,
+        client: proofClient,
+        payment: updatedP[0],
+      });
+    }
+
     res.status(200).json({
       message: 'Bukti pembayaran berhasil diunggah',
       data: updatedP[0],
@@ -166,11 +186,16 @@ async function uploadPaymentProof(req, res) {
 /**
  * GET /api/payments
  * Klien: hanya miliknya (berdasarkan konsultasi milik klien).
- * Admin: semua, dengan dukungan ?status= dan ?q= (cari kode konsultasi atau nama klien/judul).
+ * Admin & Owner: semua, dengan dukungan ?status= dan ?q=.
+ * Konsultan: ditolak 403 (konsisten dengan privasi nominal & invoice).
  */
 async function listPayments(req, res) {
   const { role, id: userId } = req.user;
   const { status, q } = req.query;
+
+  if (role === 'consultant') {
+    return res.status(403).json({ message: 'Konsultan tidak memiliki akses ke daftar pembayaran' });
+  }
 
   let sql = `
     SELECT p.*,
@@ -191,10 +216,6 @@ async function listPayments(req, res) {
 
   if (role === 'client') {
     conditions.push('c.client_id = ?');
-    params.push(userId);
-  } else if (role === 'consultant') {
-    // Jika konsultan mengakses, batasi ke konsultasi yang ditugaskan
-    conditions.push('c.consultant_id = ?');
     params.push(userId);
   }
 
@@ -290,7 +311,7 @@ async function updatePaymentStatus(req, res) {
   }
 
   const [pRows] = await pool.query(
-    `SELECT p.*, c.status AS consultation_status, c.client_id
+    `SELECT p.*, c.status AS consultation_status, c.client_id, c.code AS consultation_code
        FROM payments p
        JOIN consultations c ON c.id = p.consultation_id
       WHERE p.id = ?`,
@@ -339,6 +360,22 @@ async function updatePaymentStatus(req, res) {
     await conn.commit();
 
     const [updatedP] = await pool.query('SELECT * FROM payments WHERE id = ?', [paymentId]);
+
+    // Notifikasi email non-blocking ke klien: pembayaran paid / rejected
+    const verifyClient = await getUserContact(payment.client_id);
+    if (verifyClient) {
+      notifyPaymentVerified({
+        consultation: {
+          id: payment.consultation_id,
+          code: payment.consultation_code,
+        },
+        client: verifyClient,
+        payment: updatedP[0],
+        status: newStatus,
+        rejectNote: note,
+      });
+    }
+
     res.json({
       message: `Status pembayaran berhasil diubah menjadi ${newStatus}`,
       data: updatedP[0],
@@ -352,11 +389,77 @@ async function updatePaymentStatus(req, res) {
   }
 }
 
+/**
+ * GET /api/payments/:id/invoice
+ * Hak akses: klien pemilik transaksi, admin, atau owner (konsultan ditolak 403).
+ * Menghasilkan Invoice / Kuitansi Pembayaran PDF on-the-fly (FR-PAY-04).
+ */
+async function getPaymentInvoice(req, res) {
+  const { role, id: userId } = req.user;
+  const paymentId = req.params.id;
+
+  if (role === 'consultant') {
+    return res.status(403).json({ message: 'Konsultan tidak memiliki akses ke invoice pembayaran' });
+  }
+
+  const [rows] = await pool.query(
+    `SELECT p.*,
+            c.code AS consultation_code,
+            c.tracking_code,
+            c.client_id,
+            c.manuscript_title,
+            s.name_id AS service_name_id,
+            s.name_en AS service_name_en,
+            u_client.name AS client_name,
+            u_client.email AS client_email,
+            u_client.institution AS client_institution,
+            u_admin.name AS verified_by_name
+       FROM payments p
+       JOIN consultations c ON c.id = p.consultation_id
+       JOIN services s ON s.id = c.service_id
+       JOIN users u_client ON u_client.id = c.client_id
+       LEFT JOIN users u_admin ON u_admin.id = p.verified_by
+      WHERE p.id = ?
+      LIMIT 1`,
+    [paymentId]
+  );
+
+  if (rows.length === 0) {
+    return res.status(404).json({ message: 'Data pembayaran tidak ditemukan' });
+  }
+
+  const payment = rows[0];
+  if (role === 'client' && payment.client_id !== userId) {
+    return res.status(403).json({ message: 'Anda tidak memiliki akses ke invoice pembayaran ini' });
+  }
+
+  let bankInfo = null;
+  try {
+    const [sRows] = await pool.query(
+      "SELECT `key`, `value` FROM settings WHERE `key` IN ('payment_bank', 'payment_account_number', 'payment_account_name')"
+    );
+    const map = {};
+    sRows.forEach((r) => {
+      map[r.key] = r.value;
+    });
+    bankInfo = {
+      bank: map.payment_bank || '',
+      account_number: map.payment_account_number || '',
+      account_name: map.payment_account_name || '',
+    };
+  } catch {
+    bankInfo = null;
+  }
+
+  return streamInvoicePdf(res, payment, bankInfo);
+}
+
 module.exports = {
   handleProofUpload,
   uploadPaymentProof,
   listPayments,
   getPaymentProof,
+  getPaymentInvoice,
   updatePaymentStatus,
 };
 

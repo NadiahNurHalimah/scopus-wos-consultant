@@ -136,8 +136,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-24">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-cream px-4 pt-28 pb-16">
+      <div className="w-full max-w-md mx-auto">
         {/* Logo */}
         <div className="text-center mb-7">
           <Link to="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-xl">
@@ -172,7 +172,7 @@ export default function LoginPage() {
                 label={t('auth.email')}
                 value={form.email}
                 onChange={change}
-                placeholder="anda@gmail.com"
+                placeholder="Enter your email"
                 autoComplete="email"
                 error={errors.email ? t(errors.email) : ''}
               />
@@ -183,7 +183,7 @@ export default function LoginPage() {
                   label={t('auth.password')}
                   value={form.password}
                   onChange={change}
-                  placeholder="••••••••"
+                  placeholder="Password"
                   autoComplete="current-password"
                   error={errors.password ? t(errors.password) : ''}
                   rightElement={
@@ -234,7 +234,7 @@ export default function LoginPage() {
                 label={t('auth.email')}
                 value={resetForm.email}
                 onChange={changeReset}
-                placeholder="anda@gmail.com"
+                placeholder="Enter your email"
                 autoComplete="email"
                 error={errors.email ? t(errors.email) : ''}
               />

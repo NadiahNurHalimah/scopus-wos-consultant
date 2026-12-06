@@ -35,8 +35,22 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
+        timeout: 15000,
+        proxyTimeout: 15000,
+        configure(proxy) {
+          proxy.on('error', (err, _req, res) => {
+            if (res && !res.headersSent) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(
+                JSON.stringify({
+                  message: `Server backend (port 3000) tidak dapat dijangkau (${err?.code || err?.message || 'proxy error'}). Pastikan server backend aktif.`,
+                })
+              );
+            }
+          });
+        },
       },
     },
   },

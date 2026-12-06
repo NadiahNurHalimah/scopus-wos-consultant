@@ -25,6 +25,48 @@ async function getPaymentSettings(req, res) {
 }
 
 /**
+ * GET /api/settings/consultation-options
+ * Harus login. Mengembalikan lokasi tatap muka (offline), jam layanan, durasi sesi dari Pengaturan Admin,
+ * serta daftar pembimbing yang sedang tersedia (tanpa mengekspos email/kontak pribadi).
+ */
+async function getConsultationOptions(req, res) {
+  const [sRows] = await pool.query(
+    `SELECT \`key\`, \`value\` FROM settings
+      WHERE \`key\` IN ('offline_office_location', 'consultation_session_hours', 'consultation_session_duration')`
+  );
+
+  const settingsMap = {};
+  sRows.forEach((r) => {
+    settingsMap[r.key] = r.value;
+  });
+
+  const [cRows] = await pool.query(
+    `SELECT id, name, research_field, is_available
+       FROM users
+      WHERE role = 'consultant'
+        AND is_active = 1
+        AND is_available = 1
+      ORDER BY name ASC`
+  );
+
+  res.json({
+    data: {
+      offline_office_location: settingsMap['offline_office_location'] || '',
+      session_hours:
+        settingsMap['consultation_session_hours'] ||
+        'Senin–Jumat 09:00–17:00 WIB, Sabtu 09:00–13:00 WIB',
+      session_duration: settingsMap['consultation_session_duration'] || '60 menit',
+      consultants: cRows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        research_field: c.research_field || null,
+        is_available: Boolean(Number(c.is_available)),
+      })),
+    },
+  });
+}
+
+/**
  * GET /api/admin/settings
  * Khusus admin. Mengambil semua pengaturan dalam bentuk array atau key-value map.
  */
@@ -100,6 +142,7 @@ async function adminUpdateSettings(req, res) {
 
 module.exports = {
   getPaymentSettings,
+  getConsultationOptions,
   adminGetSettings,
   adminUpdateSettings,
 };

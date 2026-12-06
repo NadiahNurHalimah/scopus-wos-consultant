@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle, Ban } from 'lucide-react';
 
 function formatFullDate(d) {
   if (!d) return '-';
@@ -40,8 +41,8 @@ export default function CancellationBanner({ consultation, statusLogs = [] }) {
   return (
     <div className="bg-rose-50 border-2 border-rose-200/90 rounded-2xl p-5 mb-6 text-rose-900 shadow-sm animate-fade-in">
       <div className="flex items-start gap-4">
-        <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl shrink-0">
-          🚫
+        <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <Ban className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -63,11 +64,11 @@ export default function CancellationBanner({ consultation, statusLogs = [] }) {
 
           <div className="mt-3.5 bg-white/90 border border-rose-200 rounded-xl p-3.5 shadow-xs">
             <p className="font-bold text-rose-900 text-xs mb-1 uppercase tracking-wider flex items-center gap-1.5">
-              <span>⚠️</span>
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('consultation.cancel_reason_label')}</span>
             </p>
             <p className="text-rose-950 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-medium">
-              "{reason}"
+              &ldquo;{reason}&rdquo;
             </p>
           </div>
         </div>

@@ -1,33 +1,46 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
+  BookMarked,
   BookOpen,
   BookOpenCheck,
+  CalendarDays,
   ChevronDown,
   ClipboardCheck,
   Compass,
   FileCheck2,
   FilePenLine,
+  FileSearch,
   FileUp,
   GraduationCap,
   Mail,
   MapPin,
+  MessageSquareQuote,
   MessageSquareText,
   Phone,
+  Search,
   SearchCheck,
   Send,
   ShieldCheck,
+  Star,
   Target,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { services as servicesApi } from '../lib/api';
+import { publicApi, services as servicesApi } from '../lib/api';
 import { ErrorBox } from '../components/ui';
-import { ServicesSkeleton } from '../components/Skeletons';
+import {
+  BatchListSkeleton,
+  ReferenceListSkeleton,
+  ServicesSkeleton,
+} from '../components/Skeletons';
+import BatchCard from '../components/BatchCard';
+import ReferenceCard from '../components/ReferenceCard';
+import CountUp from '../components/CountUp';
 import Reveal from '../components/Reveal';
 import { SITE } from '../config/site';
 
@@ -78,14 +91,14 @@ function HeroIllustration({ subtitle }) {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 function Hero() {
-  const { t }    = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const consultHref = user ? '/dashboard' : '/masuk';
 
   const heroBadges = [
-    { key: 'indexed',      label: t('hero.pill_indexed'),      Icon: BookOpenCheck },
+    { key: 'indexed', label: t('hero.pill_indexed'), Icon: BookOpenCheck },
     { key: 'confidential', label: t('hero.pill_confidential'), Icon: ShieldCheck },
-    { key: 'transparent',  label: t('hero.pill_transparent'),  Icon: ClipboardCheck },
+    { key: 'transparent', label: t('hero.pill_transparent'), Icon: ClipboardCheck },
   ];
 
   return (
@@ -160,6 +173,176 @@ function Hero() {
   );
 }
 
+// ─── Mini-Widget Cek ID Paper (Tepat di bawah Hero) ──────────────────────────
+function PaperTrackingMiniWidget() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [code, setCode] = useState('');
+
+  function handleTrack(e) {
+    e.preventDefault();
+    const cleaned = code.trim().toUpperCase();
+    navigate(cleaned ? `/cek-paper?code=${encodeURIComponent(cleaned)}` : '/cek-paper');
+  }
+
+  return (
+    <section aria-label={t('tracking.title')} className="bg-cream pt-8 pb-4">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-md shadow-navy/5 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 border-l-4 border-l-teal">
+          <div className="flex items-start gap-3.5 max-w-xl">
+            <div className="w-11 h-11 rounded-xl bg-teal-light text-teal-dark flex items-center justify-center shrink-0 mt-0.5">
+              <FileSearch className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-heading font-bold text-navy text-base sm:text-lg leading-snug">
+                {t('tracking.widget_title')}
+              </h2>
+              <p className="text-slate-600 text-xs sm:text-sm mt-1 leading-relaxed">
+                {t('tracking.widget_desc')}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleTrack} className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto lg:min-w-[360px]">
+            <label htmlFor="home-paper-code" className="sr-only">
+              {t('tracking.input_label')}
+            </label>
+            <div className="relative flex-1">
+              <Search
+                className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="home-paper-code"
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder={t('tracking.input_placeholder')}
+                maxLength={25}
+                className="input !pl-10 !py-2.5 !text-sm font-mono uppercase tracking-wider"
+              />
+            </div>
+            <button type="submit" className="btn-primary !py-2.5 !px-5 whitespace-nowrap shrink-0">
+              <span>{t('tracking.widget_btn')}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Live Counter Statistik Beranda (dari /api/public/stats) ─────────────────
+function LiveStatsSection() {
+  const { t } = useTranslation();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    publicApi.stats
+      .get()
+      .then((res) => setStats(res.data || null))
+      .catch(() => setStats(null));
+  }, []);
+
+  if (!stats) return null;
+
+  const hasRating = Number(stats.total_ratings) > 0 && stats.avg_rating !== null;
+
+  const cards = [
+    {
+      key: 'papers',
+      Icon: FileCheck2,
+      value: Number(stats.published_papers) || 0,
+      suffix: '+',
+      label: t('stats_home.published_papers'),
+    },
+    {
+      key: 'clients',
+      Icon: Users,
+      value: Number(stats.clients_served) || 0,
+      suffix: '+',
+      label: t('stats_home.clients_served'),
+    },
+    {
+      key: 'journals',
+      Icon: BookMarked,
+      value: Number(stats.partner_journals) || 0,
+      suffix: '+',
+      label: t('stats_home.partner_journals'),
+    },
+  ];
+
+  return (
+    <section aria-label={t('stats_home.title')} className="py-12 bg-cream">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal>
+          <div className="rounded-2xl bg-gradient-to-br from-navy via-navy-mid to-navy text-white p-6 sm:p-8 shadow-lg border border-white/10">
+            <div className="text-center mb-6">
+              <span className="inline-flex items-center gap-1.5 text-teal-light text-xs font-semibold uppercase tracking-wider">
+                <Award className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
+                <span>{t('stats_home.badge')}</span>
+              </span>
+              <h2 className="font-heading font-bold text-xl sm:text-2xl text-white mt-1">
+                {t('stats_home.title')}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {cards.map(({ key, Icon, value, suffix, label }) => (
+                <div
+                  key={key}
+                  className="rounded-xl bg-white/[0.07] border border-white/15 p-4 flex items-center gap-3.5"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-teal/20 text-teal-light flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-heading font-extrabold text-2xl sm:text-3xl text-white leading-none">
+                      <CountUp value={value} />
+                      <span className="text-gold">{suffix}</span>
+                    </p>
+                    <p className="text-xs text-slate-200 mt-1.5 leading-snug">{label}</p>
+                  </div>
+                </div>
+              ))}
+
+              {/* Kartu 4: Rata-rata Rating / Kualitas Terverifikasi */}
+              <div className="rounded-xl bg-white/[0.07] border border-white/15 p-4 flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-xl bg-gold/20 text-gold flex items-center justify-center shrink-0">
+                  <Star className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  {hasRating ? (
+                    <>
+                      <p className="font-heading font-extrabold text-2xl sm:text-3xl text-white leading-none">
+                        {Number(stats.avg_rating).toFixed(1)}
+                        <span className="text-sm font-semibold text-gold ml-0.5">/5</span>
+                      </p>
+                      <p className="text-xs text-slate-200 mt-1.5 leading-snug">
+                        {t('stats_home.rating_count', { count: stats.total_ratings })}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-heading font-extrabold text-base sm:text-lg text-white leading-snug">
+                        Scopus &amp; WoS
+                      </p>
+                      <p className="text-xs text-slate-200 mt-1 leading-snug">
+                        {t('stats_home.rating_verified')}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 // ─── Why Choose Us (4 short points) ───────────────────────────────────────────
 function WhyChooseUs() {
   const { t } = useTranslation();
@@ -206,9 +389,9 @@ const SERVICE_ICONS = [BookOpen, FilePenLine, SearchCheck, Compass, FileCheck2, 
 function Services() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.slice(0, 2) || 'id';
-  const [svcs, setSvcs]       = useState([]);
+  const [svcs, setSvcs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
+  const [error, setError] = useState(null);
 
   function loadServices() {
     setLoading(true);
@@ -287,6 +470,104 @@ function Services() {
   );
 }
 
+// ─── 3 Jadwal Batch Terdekat ──────────────────────────────────────────────────
+function UpcomingBatches() {
+  const { t } = useTranslation();
+  const [batches, setBatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    publicApi.batches
+      .list({ limit: 3 })
+      .then((res) => setBatches(res.data || []))
+      .catch(() => setBatches([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (!loading && batches.length === 0) return null;
+
+  return (
+    <section id="program-batch" className="py-20 bg-cream border-y border-cream-dark/70">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+          <div>
+            <div className="inline-flex items-center gap-1.5 bg-teal-light text-teal-dark text-xs font-semibold px-3.5 py-1 rounded-full mb-3 border border-teal/25">
+              <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t('programs.badge')}</span>
+            </div>
+            <h2 className="section-title">{t('programs.home_title')}</h2>
+            <p className="section-subtitle">{t('programs.home_subtitle')}</p>
+          </div>
+
+          <Link to="/program" className="btn-secondary whitespace-nowrap shrink-0 self-start md:self-auto">
+            <span>{t('programs.view_all')}</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </Reveal>
+
+        {loading ? (
+          <BatchListSkeleton count={3} />
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {batches.map((batch) => (
+              <BatchCard key={batch.id} batch={batch} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ─── 3 Referensi Paper Terbaru ────────────────────────────────────────────────
+function LatestReferencesSection() {
+  const { t } = useTranslation();
+  const [refs, setRefs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    publicApi.references
+      .list({ limit: 3 })
+      .then((res) => setRefs(res.data || []))
+      .catch(() => setRefs([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (!loading && refs.length === 0) return null;
+
+  return (
+    <section id="referensi-terbaru" className="py-20 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+          <div>
+            <div className="inline-flex items-center gap-1.5 bg-teal-light text-teal-dark text-xs font-semibold px-3.5 py-1 rounded-full mb-3 border border-teal/25">
+              <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t('references.badge')}</span>
+            </div>
+            <h2 className="section-title">{t('references.home_title')}</h2>
+            <p className="section-subtitle">{t('references.home_subtitle')}</p>
+          </div>
+
+          <Link to="/referensi-paper" className="btn-secondary whitespace-nowrap shrink-0 self-start md:self-auto">
+            <span>{t('references.view_all')}</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </Reveal>
+
+        {loading ? (
+          <ReferenceListSkeleton count={3} />
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {refs.map((item) => (
+              <ReferenceCard key={item.uuid} item={item} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // ─── How it works ─────────────────────────────────────────────────────────────
 function HowItWorks() {
   const { t } = useTranslation();
@@ -329,14 +610,96 @@ function HowItWorks() {
   );
 }
 
-// ─── FAQ ──────────────────────────────────────────────────────────────────────
+// ─── Testimonials (dinamis dari /api/public/testimonials + fallback aman) ─────
+function TestimonialsSection() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.slice(0, 2) || 'id';
+  const [items, setItems] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    publicApi.testimonials
+      .list()
+      .then((res) => setItems(res.data || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  if (!loaded) return null;
+
+  return (
+    <section id="testimoni" className="py-20 bg-cream border-t border-cream-dark/70">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal className="text-center mb-12">
+          <div className="inline-flex items-center gap-1.5 bg-teal-light text-teal-dark text-xs font-semibold px-3.5 py-1 rounded-full mb-3 border border-teal/25">
+            <MessageSquareQuote className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('testimonials.title')}</span>
+          </div>
+          <h2 className="section-title mb-3">{t('testimonials.title')}</h2>
+          <p className="section-subtitle mx-auto">{t('testimonials.subtitle')}</p>
+        </Reveal>
+
+        {items.length === 0 ? (
+          <div className="max-w-2xl mx-auto card text-center py-8 px-6">
+            <MessageSquareQuote className="w-8 h-8 text-teal-dark mx-auto mb-3" aria-hidden="true" />
+            <p className="text-sm text-slate-600 leading-relaxed">{t('testimonials.empty')}</p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {items.slice(0, 6).map((tm) => (
+              <div
+                key={tm.id}
+                className="card flex flex-col justify-between gap-4 border-t-4 border-t-teal"
+              >
+                <div className="space-y-3">
+                  <MessageSquareQuote className="w-6 h-6 text-teal-dark" aria-hidden="true" />
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    &ldquo;{lang === 'en' ? tm.body_en || tm.body_id : tm.body_id}&rdquo;
+                  </p>
+                </div>
+                <div className="pt-3 border-t border-slate-100">
+                  <p className="font-heading font-bold text-sm text-navy">{tm.name}</p>
+                  {tm.institution && (
+                    <p className="text-xs text-slate-600 mt-0.5">{tm.institution}</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ─── FAQ (dinamis dari /api/public/faqs dengan fallback i18n aman) ────────────
 function FAQ() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.slice(0, 2) || 'id';
   const [open, setOpen] = useState(null);
-  const items = [1, 2, 3, 4, 5, 6].map((n) => ({
+  const [dbFaqs, setDbFaqs] = useState([]);
+
+  useEffect(() => {
+    publicApi.faqs
+      .list()
+      .then((res) => setDbFaqs(res.data || []))
+      .catch(() => setDbFaqs([]));
+  }, []);
+
+  const fallbackItems = [1, 2, 3, 4, 5, 6].map((n) => ({
+    id: `fallback-${n}`,
     q: t(`faq.q${n}`),
     a: t(`faq.a${n}`),
   }));
+
+  const items =
+    dbFaqs.length > 0
+      ? dbFaqs.map((f) => ({
+          id: f.id,
+          q: lang === 'en' ? f.question_en || f.question_id : f.question_id,
+          a: lang === 'en' ? f.answer_en || f.answer_id : f.answer_id,
+        }))
+      : fallbackItems;
 
   return (
     <section id="faq" className="py-20 bg-white">
@@ -351,9 +714,8 @@ function FAQ() {
             return (
               <div
                 key={i}
-                className={`border rounded-xl overflow-hidden transition-colors duration-150 ${
-                  isOpen ? 'border-teal bg-teal-light/25' : 'border-slate-200 hover:border-teal/60 bg-white'
-                }`}
+                className={`border rounded-xl overflow-hidden transition-colors duration-150 ${isOpen ? 'border-teal bg-teal-light/25' : 'border-slate-200 hover:border-teal/60 bg-white'
+                  }`}
               >
                 <button
                   type="button"
@@ -458,7 +820,7 @@ function Contact() {
 
 // ─── Bottom Call to Action (before Footer) ───────────────────────────────────
 function BottomCTA() {
-  const { t }    = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const consultHref = user ? '/dashboard' : '/masuk';
 
@@ -486,9 +848,14 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <PaperTrackingMiniWidget />
+      <LiveStatsSection />
       <WhyChooseUs />
       <Services />
+      <UpcomingBatches />
+      <LatestReferencesSection />
       <HowItWorks />
+      <TestimonialsSection />
       <FAQ />
       <Contact />
       <BottomCTA />

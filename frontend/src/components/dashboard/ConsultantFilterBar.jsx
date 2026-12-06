@@ -17,7 +17,7 @@ export default function ConsultantFilterBar({
   const lang = i18n.language?.slice(0, 2) || 'id';
 
   return (
-    <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-100 shadow-sm space-y-3">
+    <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/80 shadow-sm space-y-3">
       {/* Baris 1: Status Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
         {tabs.map((tab) => {
@@ -30,7 +30,7 @@ export default function ConsultantFilterBar({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                 isActive
                   ? 'bg-navy text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-navy'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-navy'
               }`}
             >
               <span>{tab.label}</span>
@@ -38,7 +38,7 @@ export default function ConsultantFilterBar({
                 className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
                   isActive
                     ? 'bg-white/25 text-white'
-                    : 'bg-gray-200 text-gray-700'
+                    : 'bg-slate-200 text-slate-700'
                 }`}
               >
                 {tab.count}
@@ -49,7 +49,7 @@ export default function ConsultantFilterBar({
       </div>
 
       {/* Baris 2: Controls (Search, Service Filter, Sorting) */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 border-t border-gray-100">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 border-t border-slate-200/80">
         {/* Search Input */}
         <div className="flex-1 min-w-[200px]">
           <Input
@@ -81,7 +81,7 @@ export default function ConsultantFilterBar({
 
         {/* Dropdown Sorting */}
         <div className="w-full sm:w-44 shrink-0 flex items-center gap-1.5">
-          <span className="text-[11px] text-gray-400 font-semibold uppercase shrink-0 hidden md:inline">
+          <span className="text-[11px] text-slate-600 font-semibold uppercase shrink-0 hidden md:inline">
             {t('consultant.sort_label')}:
           </span>
           <Select

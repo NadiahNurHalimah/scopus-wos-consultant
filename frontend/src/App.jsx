@@ -8,12 +8,23 @@ import WhatsAppButton from './components/WhatsAppButton';
 import { PageSpinner } from './components/ui';
 
 import HomePage               from './pages/HomePage';
+import PaperTrackingPage      from './pages/PaperTrackingPage';
+import DiagnosisLeadPage      from './pages/DiagnosisLeadPage';
+import ProgramsPage           from './pages/ProgramsPage';
+import ProgramDetailPage      from './pages/ProgramDetailPage';
+import ReferencesPage         from './pages/ReferencesPage';
+import ReferenceDetailPage    from './pages/ReferenceDetailPage';
+import ArticlesPage           from './pages/ArticlesPage';
+import ArticleDetailPage      from './pages/ArticleDetailPage';
+import InstitutionInquiryPage from './pages/InstitutionInquiryPage';
 import LoginPage              from './pages/LoginPage';
 import RegisterPage           from './pages/RegisterPage';
 import DashboardPage          from './pages/DashboardPage';
 import ConsultationDetailPage from './pages/ConsultationDetailPage';
 import ProfilePage            from './pages/ProfilePage';
-import PlaceholderDashboardPage from './pages/PlaceholderDashboardPage';
+import GlobalMessagesPage     from './pages/GlobalMessagesPage';
+import ConsultantSchedulePage from './pages/ConsultantSchedulePage';
+import ConsultantEarningsPage from './pages/ConsultantEarningsPage';
 import NotFoundPage           from './pages/NotFoundPage';
 
 // ─── Guard: redirect ke /masuk jika belum login ───────────────────────────────
@@ -63,6 +74,51 @@ function AppRoutes() {
           <HomePage />
         </PublicLayout>
       } />
+      <Route path="/cek-paper" element={
+        <PublicLayout>
+          <PaperTrackingPage />
+        </PublicLayout>
+      } />
+      <Route path="/diagnosa" element={
+        <PublicLayout>
+          <DiagnosisLeadPage />
+        </PublicLayout>
+      } />
+      <Route path="/program" element={
+        <PublicLayout>
+          <ProgramsPage />
+        </PublicLayout>
+      } />
+      <Route path="/program/:slug" element={
+        <PublicLayout>
+          <ProgramDetailPage />
+        </PublicLayout>
+      } />
+      <Route path="/referensi-paper" element={
+        <PublicLayout>
+          <ReferencesPage />
+        </PublicLayout>
+      } />
+      <Route path="/referensi-paper/:uuid" element={
+        <PublicLayout>
+          <ReferenceDetailPage />
+        </PublicLayout>
+      } />
+      <Route path="/artikel" element={
+        <PublicLayout>
+          <ArticlesPage />
+        </PublicLayout>
+      } />
+      <Route path="/artikel/:slug" element={
+        <PublicLayout>
+          <ArticleDetailPage />
+        </PublicLayout>
+      } />
+      <Route path="/kerjasama-kampus" element={
+        <PublicLayout>
+          <InstitutionInquiryPage />
+        </PublicLayout>
+      } />
 
       {/* Auth – hanya untuk yang belum login */}
       <Route path="/masuk" element={
@@ -105,21 +161,21 @@ function AppRoutes() {
       <Route path="/dashboard/pesan" element={
         <PrivateRoute>
           <DashboardLayout>
-            <PlaceholderDashboardPage type="messages" />
+            <GlobalMessagesPage />
           </DashboardLayout>
         </PrivateRoute>
       } />
       <Route path="/dashboard/jadwal" element={
         <PrivateRoute>
           <DashboardLayout>
-            <PlaceholderDashboardPage type="schedule" />
+            <ConsultantSchedulePage />
           </DashboardLayout>
         </PrivateRoute>
       } />
       <Route path="/dashboard/pendapatan" element={
         <PrivateRoute>
           <DashboardLayout>
-            <PlaceholderDashboardPage type="earnings" />
+            <ConsultantEarningsPage />
           </DashboardLayout>
         </PrivateRoute>
       } />

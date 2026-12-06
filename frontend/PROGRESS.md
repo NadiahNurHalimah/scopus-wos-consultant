@@ -75,3 +75,90 @@ Seluruh perubahan bersifat penyempurnaan tampilan pada folder `frontend/` tanpa 
 - **Build**: `npm run build` pada `frontend/` berhasil tanpa error.
 - **Responsivitas (375px & 1280px)**: Tata letak mobile-first diaudit pada 375px dan 1280px (tanpa overflow horizontal, grid dan tombol bertumpuk rapi di 375px, proporsional di 1280px).
 
+---
+
+## 5. Fase 2: Fitur Akuisisi & Transparansi Ala Rumah Scopus (per 4 Desember 2026)
+
+Seluruh fitur baru mengikuti token desain Tailwind eksisting (`navy`, `navy-mid`, `teal`, `teal-light`, `teal-dark`, `gold` maksimal 1 CTA utama per layar, `cream`), multibahasa (`id.json` & `en.json` — 676 key sinkron), `lucide-react`, `Skeletons`, `ToastContext`, serta menjaga mode **strict read-only** untuk role `owner`.
+
+### 5.1 Migrasi Database & Seeder (`backend/`)
+- **`006_public_tracking_paperisasi.sql`**: Menambahkan `tracking_code` (`VARCHAR(25) UNIQUE`), `target_index` (`VARCHAR(50)`), `target_journal` (`VARCHAR(255)`), `mask_title_public` pada `consultations`; `public_note` & `is_public` pada `consultation_status_logs`; `is_available` pada `users`; backfill otomatis `tracking_code` (`SA-YY-XXXXX`, tanpa `O/0/I/1`) + unique index.
+- **`007_program_batches_and_leads.sql`**: Membuat tabel `program_batches`, `batch_enrollments`, dan `consultation_leads` (seluruh PK/FK `INT UNSIGNED` konsisten dengan `schema.sql`).
+- **`backend/scripts/seedBatches.js`**: Skrip seeder idempoten (`npm run seed:batches`) berisi 3 contoh jadwal batch lengkap dengan silabus.
+
+### 5.2 Endpoint Backend Baru
+- **Publik (`/api/public`)**:
+  - `GET /api/public/tracking/:code` (rate-limit 20 req/15 menit, privasi ketat tanpa PII/harga/chat/file, penyamaran judul 3 kata + `...`).
+  - `POST /api/public/leads` (rate-limit 10 req/15 menit + validasi honeypot, email notifikasi admin via `emailService.js`, balikan `lead_code` & `whatsapp_url`).
+  - `GET /api/public/batches`, `GET /api/public/batches/:slug`, `POST /api/public/batches/:id/enroll`, `POST /api/public/enrollments/:code/proof` (validasi magic bytes JPG/PNG/PDF ≤ 5 MB).
+- **Admin & Owner (`/api/admin`)**:
+  - `GET/PATCH /api/admin/leads`, CRUD `/api/admin/batches`, `GET /api/admin/enrollments`, `GET /api/admin/enrollments/:id/proof`, dan `PATCH /api/admin/enrollments/:id` (transaksi atomik + `SELECT ... FOR UPDATE` pada `program_batches` untuk `+1 quota_filled` dan auto-set `status = 'full'`). Role `owner` hanya diizinkan `GET` dan ditolak `403` pada seluruh mutasi.
+- **Pembaruan Konsultasi**: `POST /api/consultations` otomatis men-generate `tracking_code` non-sekuensial; `PATCH /api/consultations/:id/status` mendukung `public_note` dan `is_public`.
+
+### 5.3 Halaman & Integrasi Frontend Baru
+- **`PaperTrackingPage.jsx` (`/cek-paper`)** + Mini-Widget Cek ID Paper tepat di bawah Hero pada `HomePage.jsx`.
+- **`DiagnosisLeadPage.jsx` (`/diagnosa`)**: Pre-screening tanpa login, honeypot anti-bot, ringkasan kode diagnosa, dan tombol langsung WhatsApp Admin.
+- **`ProgramsPage.jsx` (`/program`)** & **`ProgramDetailPage.jsx` (`/program/:slug`)**: Filter mode, progress bar keterisian kuota, silabus terstruktur, pendaftaran + kode unik transfer, dan unggah bukti transfer + 3 batch terdekat di `HomePage.jsx`.
+- **`Navbar.jsx` & `Footer.jsx`**: Menambahkan navigasi Program & Batch, Cek ID Paper, dan CTA Diagnosa Gratis.
+- **`DashboardPage.jsx`**: Menambahkan Tab **Batch & Pendaftar** (`AdminBatchesTab.jsx`) dan Tab **Prospek (Leads)** (`AdminLeadsTab.jsx`) dengan proteksi read-only `owner`, serta `target_journal` & `mask_title_public` pada modal konsultasi baru.
+- **`ConsultationDetailCard.jsx` & `ActionButtonsBar.jsx`**: Menampilkan `tracking_code` + tombol salin & tautan langsung `/cek-paper`, serta dukungan input `public_note` & `is_public` saat pembaruan status.
+
+### 5.4 Verifikasi
+- Seluruh file backend lulus `node --check` dan `backend/app.js` termuat bersih dengan 49 route terdaftar.
+- Frontend lulus `npm run lint` (0 error, 0 warning) dan `npm run build` (berhasil + PWA generated).
+
+---
+
+## 6. Fase 3: Direktori Referensi Scopus & WoS, Blog Edukasi, Kerja Sama Kampus, CMS Dinamis & Live Counter (per 5 Desember 2026)
+
+### 6.1 Migrasi Database & Seeder (`backend/`)
+- **`008_journal_references_and_articles.sql`**: Membuat tabel `journal_references` (UUID, `entry_type`, `index_type`, `quartile_edition`, `subject_area`, `access_model`, `structure_json`, `FULLTEXT` index) dan tabel `articles` (multibahasa `title_id`/`title_en`, `slug`, `excerpt`, `content`, status terbit).
+- **`009_settings_offsets_seed.sql`**: Menambahkan pengaturan awal offset capaian beranda (`offset_published_papers`, `offset_clients_served`, `offset_partner_journals`, `wa_consultant_admin`) secara idempoten.
+- **`backend/scripts/seedReferencesAndContent.js`**: Skrip seeder idempoten (`npm run seed:references`) berisi referensi paper/jurnal Scopus & WoS, artikel edukasi bilingual, FAQ, dan testimoni.
+
+### 6.2 Endpoint Backend & Halaman Frontend Baru
+- **Direktori Referensi**: `GET /api/public/references` (pencarian, filter indeks/kuartil/bidang/tanggal, paginasi), `GET /api/public/references/:uuid`, CRUD `/api/admin/references`; halaman `ReferencesDirectoryPage.jsx` (`/referensi-paper`) & `ReferenceDetailPage.jsx` (`/referensi-paper/:uuid`).
+- **Blog Edukasi**: `GET /api/public/articles`, `GET /api/public/articles/:slug`, CRUD `/api/admin/articles`; halaman `ArticlesPage.jsx` (`/artikel`) & `ArticleDetailPage.jsx` (`/artikel/:slug`).
+- **Kerja Sama Kampus**: Halaman `CampusPartnershipPage.jsx` (`/kerja-sama-kampus`) dengan formulir pengajuan MoU/pelatihan terhubung ke `/api/public/leads` (`lead_type: institution_mou`).
+- **CMS Dinamis & Live Counter**: `GET /api/public/faqs`, `GET /api/public/testimonials`, `GET /api/public/stats`, serta CRUD admin untuk FAQs & testimoni (`AdminReferencesTab.jsx`, `AdminArticlesTab.jsx`, `AdminContentTab.jsx`) dengan proteksi ketat read-only `owner`.
+
+---
+
+## 7. Fase 4: Modul Pembimbing, Dokumen PDF/CSV, Notifikasi Email & Penyelarasan UI (per 5 Desember 2026)
+
+### 7.1 Aktivasi 3 Halaman Pembimbing (Pengganti `PlaceholderDashboardPage.jsx`)
+- **Backend (`/api/consultant/*`, khusus role `consultant`)**:
+  - `GET /api/consultant/inbox` — daftar konsultasi pembimbing dengan pesan terakhir dan `unread_count` terurut aktivitas terbaru.
+  - `GET /api/consultant/schedule` — daftar konsultasi aktif terurut tenggat terdekat + status `is_available`.
+  - `GET /api/consultant/earnings` — ringkasan bimbingan selesai, rata-rata rating (`consultation_ratings`), rincian bulanan, dan total nilai layanan terkait.
+  - `PATCH /api/auth/me` & `PATCH /api/auth/password` — pembaruan profil (termasuk toggle `is_available`) dan kata sandi permanen di database.
+- **Frontend**:
+  - `GlobalMessagesPage.jsx` (`/dashboard/pesan`), `ConsultantSchedulePage.jsx` (`/dashboard/jadwal`), `ConsultantEarningsPage.jsx` (`/dashboard/pendapatan`) dengan token warna standar, `lucide-react`, `Skeletons`, `CountUp`, `useToast`, dan terjemahan ID/EN (894 key sinkron). Ketergantungan terhadap `PlaceholderDashboardPage.jsx` dihapus sepenuhnya dari `App.jsx`.
+
+### 7.2 Invoice PDF (FR-PAY-04) & Ekspor Laporan CSV (FR-DSB-05)
+- `GET /api/payments/:id/invoice` (`client` pemilik transaksi, `admin`, `owner`; `consultant` ditolak `403`): generate PDF on-the-fly melalui `invoiceService.js` (`pdfkit` + fallback generator PDF 1.4 valid tanpa dependensi eksternal saat offline). Tombol **Unduh Invoice PDF** hadir di `PaymentCard.jsx` & tab Pembayaran Admin/Owner.
+- `GET /api/admin/reports/export?type=consultations|payments|leads&from=&to=` (`admin`, `owner`): ekspor CSV dengan UTF-8 BOM (`\uFEFF`) dan proteksi CSV formula injection; komponen `ExportCsvButton.jsx` terpasang di tab Konsultasi, Pembayaran, dan Prospek.
+
+### 7.3 Notifikasi Email Non-Blocking (`emailService.js` — FR-NTF-01)
+- Pengiriman email otomatis non-blocking (tidak menggagalkan API bila SMTP belum dikonfigurasi/gagal, tetap mencatat log simulasi) untuk 4 peristiwa utama: (1) Konsultasi baru (klien & admin + `tracking_code`), (2) Unggah bukti transfer (admin) & verifikasi `paid`/`rejected` (klien), (3) Perubahan status konsultasi (klien + `public_note` & tautan `/cek-paper`), (4) Lead diagnosa / MoU kampus baru (admin).
+
+### 7.4 Penyelarasan UI, Produksi cPanel & Pengujian Keamanan
+- Audit penuh seluruh komponen `frontend/src/components/consultation/` dan `frontend/src/components/dashboard/`: seluruh emoji mentah, kelas low-contrast (`text-gold` untuk teks isi, `bg-gold/*`, `text-gray-*`), `alert()`, dan `window.confirm()` diganti dengan token kontras tinggi, `lucide-react`, modal konfirmasi, dan `useToast()`. Memperbaiki bug unduhan naskah di `ManuscriptPanel.jsx` (`manuscripts.download`) dan pembacaan nama bank di `PaymentCard.jsx`.
+- `backend/app.js` melayani build statis `frontend/dist` saat `NODE_ENV=production` lengkap dengan Express 5 regex SPA fallback (`/^(?!\/api(?:\/|$)).*/` → `index.html`) agar refresh rute publik maupun dashboard di cPanel tidak 404.
+- `backend/scripts/SecurityTest.js` diperluas (Bagian 14) untuk memverifikasi `owner` HTTP `403` pada semua endpoint mutasi baru, isolasi PII `/api/public/tracking/:code`, akses Invoice PDF & CSV, RBAC `/api/consultant/*`, serta rate-limit `429` pelacakan publik.
+
+---
+
+## 8. Peningkatan Dashboard Klien Pasca-Login (Portal + Workspace) (per 5 Desember 2026)
+
+### 8.1 Endpoint & Klien API Baru
+- **Backend (`GET /api/client/enrollments`)**: Didaftarkan pada `backend/src/routes/client.js` (dilindungi `requireAuth` + `requireRole('client')`) via `listClientEnrollments` di `batchController.js`. Mengambil riwayat pendaftaran kelas/bootcamp milik user login (`e.user_id = ?` atau kecocokan email user login pada pendaftaran tamu sebelumnya) beserta informasi rekening transfer.
+- **Frontend (`frontend/src/lib/api.js`)**: Menambahkan `clientApi.enrollments()`.
+
+### 8.2 Portal + Workspace di `DashboardPage.jsx` & `ClientPortalSections.jsx`
+- **Tab Navigasi Portal Klien**: Khusus role `client`, tersedia 3 tab utama: **Konsultasi Saya**, **Jelajah Kelas & Program** (batch aktif dengan bilah sisa kuota + modal **Daftar Cepat** otomatis terisi profil login), dan **Kelas Saya** (riwayat pendaftaran, detail transfer, unggah / unggah ulang bukti pembayaran).
+- **Widget Artikel & Edukasi Terbaru**: Menampilkan 4 artikel terbaru dari `GET /api/public/articles?limit=4` (thumbnail/fallback editorial, kategori, tanggal, kutipan, tautan ke `/artikel/:slug`).
+- **Tampilan Ramah Klien Baru**: Ketika klien belum memiliki konsultasi, ruang kosong menampilkan `ClientEmptyConsultationShowcase` berisi CTA ajukan konsultasi pertama plus pratinjau batch terbuka dan jalan pintas menuju program.
+- **Keamanan & Pengujian**: `SecurityTest.js` Bagian `14g` ditambahkan untuk menguji pembatasan akses `/api/client/enrollments` (`401` anonim, `403` admin/konsultan/owner, `200` klien).
+
+

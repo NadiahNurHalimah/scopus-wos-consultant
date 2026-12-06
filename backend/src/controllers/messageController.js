@@ -4,6 +4,18 @@ const crypto = require('crypto');
 const multer = require('multer');
 const pool = require('../config/db');
 
+let updatedAtColumnSupported = null;
+async function hasUpdatedAtColumn() {
+  if (updatedAtColumnSupported !== null) return updatedAtColumnSupported;
+  try {
+    const [cols] = await pool.query("SHOW COLUMNS FROM messages LIKE 'updated_at'");
+    updatedAtColumnSupported = cols.length > 0;
+  } catch {
+    updatedAtColumnSupported = false;
+  }
+  return updatedAtColumnSupported;
+}
+
 // Folder penyimpanan lampiran pesan
 const UPLOAD_MESSAGES_DIR = path.join(__dirname, '..', '..', 'uploads', 'messages');
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -97,9 +109,13 @@ async function listMessages(req, res) {
   }
 
   const { after_id } = req.query;
+  const withUpdatedAt = await hasUpdatedAtColumn();
+  const updatedAtSelect = withUpdatedAt ? 'm.updated_at' : 'NULL AS updated_at';
+
   let sql = `
     SELECT m.id, m.consultation_id, m.sender_id, m.body,
            m.attachment_path, m.mime_type, m.size_bytes, m.is_read, m.created_at,
+           ${updatedAtSelect},
            u.name AS sender_name, u.role AS sender_role
       FROM messages m
       JOIN users u ON u.id = m.sender_id
@@ -222,7 +238,9 @@ async function markMessagesAsRead(req, res) {
   }
 
   if (req.user.role === 'owner') {
-    return res.json({ message: 'Owner dalam mode pemantauan', affected_rows: 0 });
+    return res
+      .status(403)
+      .json({ message: 'Akun Owner hanya memiliki akses pemantauan dan tidak dapat menandai pesan' });
   }
 
   const [result] = await pool.query(
@@ -278,11 +296,152 @@ async function downloadAttachment(req, res) {
   res.sendFile(absolutePath);
 }
 
+/**
+ * Helper bersama untuk memeriksa akses edit/hapus pesan:
+ * - Tolak owner (403)
+ * - Pesan harus ada & pengguna berhak atas konsultasi terkait
+ * - Konsultasi tidak boleh berstatus 'cancelled' atau 'completed' (422)
+ */
+async function loadMessageForMutation(messageId, user) {
+  if (user.role === 'owner') {
+    return {
+      error: {
+        status: 403,
+        message: 'Akun Owner hanya memiliki akses pemantauan dan tidak dapat mengubah atau menghapus pesan',
+      },
+    };
+  }
+
+  const parsedId = parseInt(messageId, 10);
+  if (Number.isNaN(parsedId) || parsedId < 1) {
+    return { error: { status: 404, message: 'Pesan tidak ditemukan' } };
+  }
+
+  const [rows] = await pool.query(
+    `SELECT m.*, c.client_id, c.consultant_id, c.status AS consultation_status
+       FROM messages m
+       JOIN consultations c ON c.id = m.consultation_id
+      WHERE m.id = ?
+      LIMIT 1`,
+    [parsedId]
+  );
+
+  if (rows.length === 0) {
+    return { error: { status: 404, message: 'Pesan tidak ditemukan' } };
+  }
+
+  const msg = rows[0];
+
+  if (user.role === 'client' && msg.client_id !== user.id) {
+    return { error: { status: 403, message: 'Anda tidak memiliki akses ke konsultasi ini' } };
+  }
+  if (user.role === 'consultant' && msg.consultant_id !== user.id) {
+    return { error: { status: 403, message: 'Konsultasi ini tidak ditugaskan kepada Anda' } };
+  }
+
+  if (['cancelled', 'completed'].includes(msg.consultation_status)) {
+    return {
+      error: {
+        status: 422,
+        message: `Konsultasi ini telah ${msg.consultation_status === 'cancelled' ? 'dibatalkan' : 'selesai'}. Pesan diskusi tidak dapat diubah atau dihapus.`,
+      },
+    };
+  }
+
+  return { msg };
+}
+
+/**
+ * PATCH /api/messages/:id
+ * Hanya pengirim pesan asli yang dapat mengedit isi pesannya.
+ */
+async function editMessage(req, res) {
+  const { error, msg } = await loadMessageForMutation(req.params.id, req.user);
+  if (error) {
+    return res.status(error.status).json({ message: error.message });
+  }
+
+  if (msg.sender_id !== req.user.id) {
+    return res.status(403).json({ message: 'Anda hanya dapat mengedit pesan yang Anda kirim sendiri' });
+  }
+
+  const rawBody = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+  if (!rawBody && !msg.attachment_path) {
+    return res.status(400).json({ message: 'Isi pesan tidak boleh kosong jika tidak ada lampiran' });
+  }
+  if (rawBody.length > 2000) {
+    return res.status(400).json({ message: 'Isi pesan maksimal 2000 karakter' });
+  }
+
+  const withUpdatedAt = await hasUpdatedAtColumn();
+  if (withUpdatedAt) {
+    await pool.query('UPDATE messages SET body = ?, updated_at = NOW() WHERE id = ?', [rawBody, msg.id]);
+  } else {
+    await pool.query('UPDATE messages SET body = ? WHERE id = ?', [rawBody, msg.id]);
+  }
+
+  const updatedAtSelect = withUpdatedAt ? 'm.updated_at' : 'NOW() AS updated_at';
+  const [rows] = await pool.query(
+    `SELECT m.id, m.consultation_id, m.sender_id, m.body,
+            m.attachment_path, m.mime_type, m.size_bytes, m.is_read, m.created_at,
+            ${updatedAtSelect},
+            u.name AS sender_name, u.role AS sender_role
+       FROM messages m
+       JOIN users u ON u.id = m.sender_id
+      WHERE m.id = ?`,
+    [msg.id]
+  );
+
+  return res.json({
+    message: 'Pesan berhasil diperbarui',
+    data: rows[0],
+  });
+}
+
+/**
+ * DELETE /api/messages/:id
+ * Pengirim pesan asli (klien/konsultan/admin) atau admin dapat menghapus pesan.
+ * Lampiran fisik (bila ada) ikut dibersihkan dari disk.
+ */
+async function deleteMessage(req, res) {
+  const { error, msg } = await loadMessageForMutation(req.params.id, req.user);
+  if (error) {
+    return res.status(error.status).json({ message: error.message });
+  }
+
+  const isSender = msg.sender_id === req.user.id;
+  const isAdmin = req.user.role === 'admin';
+  if (!isSender && !isAdmin) {
+    return res.status(403).json({ message: 'Anda hanya dapat menghapus pesan yang Anda kirim sendiri' });
+  }
+
+  await pool.query('DELETE FROM messages WHERE id = ?', [msg.id]);
+
+  if (msg.attachment_path) {
+    const absPath = path.resolve(__dirname, '..', '..', msg.attachment_path);
+    const allowedRoot = path.resolve(UPLOAD_MESSAGES_DIR);
+    if (absPath.startsWith(allowedRoot + path.sep) && fs.existsSync(absPath)) {
+      try {
+        fs.unlinkSync(absPath);
+      } catch {
+        // Abaikan bila file sudah terhapus sebelumnya
+      }
+    }
+  }
+
+  return res.json({
+    message: 'Pesan berhasil dihapus',
+    deleted_id: msg.id,
+  });
+}
+
 module.exports = {
   handleAttachmentUpload,
   listMessages,
   sendMessage,
   markMessagesAsRead,
   downloadAttachment,
+  editMessage,
+  deleteMessage,
 };
 

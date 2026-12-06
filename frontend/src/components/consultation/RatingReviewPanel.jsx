@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Star, User } from 'lucide-react';
 import { consultations as consultApi, ApiError } from '../../lib/api';
 import { Button, Textarea, Spinner } from '../ui';
 
@@ -57,16 +58,16 @@ export default function RatingReviewPanel({
   }
 
   return (
-    <div id="rating-section" className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-sm space-y-4 animate-fade-in">
-      <div className="flex items-center gap-3 border-b border-gray-100 pb-3">
-        <div className="w-10 h-10 rounded-xl bg-gold/15 text-gold flex items-center justify-center text-xl shrink-0">
-          ⭐
+    <div id="rating-section" className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-4 animate-fade-in">
+      <div className="flex items-center gap-3 border-b border-slate-200/80 pb-3">
+        <div className="w-10 h-10 rounded-xl bg-teal-light text-teal-dark flex items-center justify-center shrink-0">
+          <Star className="w-5 h-5" aria-hidden="true" />
         </div>
         <div>
           <h2 className="font-heading font-bold text-navy text-lg sm:text-xl">
             {t('rating.title')}
           </h2>
-          <p className="text-gray-500 text-xs mt-0.5">{t('rating.subtitle')}</p>
+          <p className="text-slate-600 text-xs mt-0.5">{t('rating.subtitle')}</p>
         </div>
       </div>
 
@@ -74,47 +75,49 @@ export default function RatingReviewPanel({
       {existingRating ? (
         <div className="bg-amber-50/50 border border-amber-200/70 rounded-2xl p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((star) => (
-                <span
+                <Star
                   key={star}
-                  className={`text-xl ${
-                    star <= existingRating.rating ? 'text-amber-400' : 'text-gray-300'
+                  className={`w-5 h-5 ${
+                    star <= existingRating.rating
+                      ? 'text-amber-500 fill-current'
+                      : 'text-slate-300'
                   }`}
-                >
-                  ★
-                </span>
+                  aria-hidden="true"
+                />
               ))}
               <span className="font-bold text-navy text-sm ml-2">
                 {existingRating.rating} / 5
               </span>
             </div>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-slate-600">
               {formatDate(existingRating.created_at)}
             </span>
           </div>
 
           {existingRating.comment ? (
-            <p className="text-gray-700 text-sm italic bg-white/80 p-3.5 rounded-xl border border-amber-100 leading-relaxed">
-              "{existingRating.comment}"
+            <p className="text-slate-700 text-sm italic bg-white/80 p-3.5 rounded-xl border border-amber-100 leading-relaxed">
+              &ldquo;{existingRating.comment}&rdquo;
             </p>
           ) : (
-            <p className="text-gray-400 text-xs italic">
+            <p className="text-slate-600 text-xs italic">
               Klien tidak menyertakan komentar teks tambahan.
             </p>
           )}
 
-          <div className="flex items-center gap-2 pt-1 text-xs text-navy/70">
-            <span>👤 Ulasan dari:</span>
+          <div className="flex items-center gap-1.5 pt-1 text-xs text-slate-600">
+            <User className="w-3.5 h-3.5 text-teal-dark shrink-0" aria-hidden="true" />
+            <span>Ulasan dari:</span>
             <span className="font-semibold text-navy">{consultation.client_name || 'Klien'}</span>
           </div>
         </div>
       ) : isClient ? (
         /* Form untuk Klien memberikan ulasan */
-        <form onSubmit={handleSubmit} className="bg-cream/50 border border-gold/30 rounded-2xl p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="bg-cream/60 border border-teal/30 rounded-2xl p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-navy mb-2">
-              {t('rating.stars_label')} <span className="text-red-500">*</span>
+              {t('rating.rating_label')} <span className="text-red-500">*</span>
             </label>
             <div className="flex items-center gap-2">
               {[1, 2, 3, 4, 5].map((star) => {
@@ -126,10 +129,15 @@ export default function RatingReviewPanel({
                     onClick={() => setRating(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
-                    className="text-3xl focus:outline-none transition-transform hover:scale-110"
+                    className="p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded transition-transform hover:scale-110"
                     aria-label={`${star} bintang`}
                   >
-                    <span className={isLit ? 'text-amber-400' : 'text-gray-300'}>★</span>
+                    <Star
+                      className={`w-7 h-7 ${
+                        isLit ? 'text-amber-500 fill-current' : 'text-slate-300'
+                      }`}
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}
@@ -165,8 +173,8 @@ export default function RatingReviewPanel({
         </form>
       ) : (
         /* Pembimbing / Admin melihat jika belum ada rating */
-        <div className="bg-gray-50 rounded-xl p-4 text-center border border-gray-200">
-          <p className="text-gray-500 text-xs">
+        <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200/80">
+          <p className="text-slate-600 text-xs">
             Klien belum memberikan ulasan dan rating untuk konsultasi ini.
           </p>
         </div>

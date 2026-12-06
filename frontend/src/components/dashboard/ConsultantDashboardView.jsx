@@ -1,7 +1,10 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClipboardList, X } from 'lucide-react';
 import { consultations as consultApi, services as servicesApi, ApiError } from '../../lib/api';
-import { Spinner, EmptyState, ErrorBox } from '../ui';
+import { useToast } from '../../context/ToastContext';
+import { Button, EmptyState, ErrorBox, Modal, Spinner } from '../ui';
+import { ConsultationListSkeleton } from '../Skeletons';
 import ConsultantSummaryCards from './ConsultantSummaryCards';
 import ConsultantFilterBar from './ConsultantFilterBar';
 import ConsultantConsultationCard from './ConsultantConsultationCard';
@@ -12,6 +15,7 @@ import ConsultantRejectModal from './ConsultantRejectModal';
 
 export default function ConsultantDashboardView({ user }) {
   const { t } = useTranslation();
+  const toast = useToast();
 
   const [consultations, setConsultations] = useState([]);
   const [services, setServices] = useState([]);
@@ -25,12 +29,13 @@ export default function ConsultantDashboardView({ user }) {
   const [sortBy, setSortBy] = useState('newest'); // newest, deadline
 
   // Action Modals State
+  const [acceptingItem, setAcceptingItem] = useState(null);
   const [rejectingItem, setRejectingItem] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionFeedback, setActionFeedback] = useState(null); // { type: 'success'|'error', message }
 
   // Load consultations & services
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -45,11 +50,11 @@ export default function ConsultantDashboardView({ user }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [t]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   // ─── Metrics Calculation ──────────────────────────────────────────────────
   const metrics = useMemo(() => {
@@ -218,28 +223,46 @@ export default function ConsultantDashboardView({ user }) {
       .slice(0, 5);
   }, [consultations]);
 
+  // ─── Upcoming Deadlines for Sidebar Panel ────────────────────────────────
+  const upcomingSchedules = useMemo(() => {
+    return consultations
+      .filter((c) => !['completed', 'cancelled'].includes(c.status))
+      .map((c) => ({
+        id: c.id,
+        title: c.manuscript_title,
+        client_name: c.client_name || '-',
+        due: new Date(c.deadline || c.estimated_deadline || c.created_at),
+      }))
+      .filter((item) => !Number.isNaN(item.due.getTime()))
+      .sort((a, b) => a.due - b.due)
+      .slice(0, 4)
+      .map((item) => ({
+        ...item,
+        time: item.due.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }),
+      }));
+  }, [consultations]);
+
   // ─── Action Handlers ──────────────────────────────────────────────────────
-  async function handleAccept(c) {
-    if (!window.confirm(`${t('consultant.accept_confirm_desc')}\n\n[${c.code}] ${c.manuscript_title}`)) {
-      return;
-    }
+  function handleAccept(c) {
+    setAcceptingItem(c);
+  }
+
+  async function handleConfirmAccept() {
+    if (!acceptingItem) return;
     setActionLoading(true);
     setActionFeedback(null);
     try {
-      await consultApi.updateStatus(c.id, {
+      await consultApi.updateStatus(acceptingItem.id, {
         status: 'in_review',
         notes: 'Diterima oleh pembimbing',
       });
-      setActionFeedback({
-        type: 'success',
-        message: t('consultant.accept_success'),
-      });
+      setAcceptingItem(null);
+      toast.success(t('consultant.accept_success'));
       await loadData();
     } catch (err) {
-      setActionFeedback({
-        type: 'error',
-        message: err instanceof ApiError ? err.message : t('common.error'),
-      });
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setActionFeedback({ type: 'error', message: msg });
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -258,16 +281,12 @@ export default function ConsultantDashboardView({ user }) {
         notes: reason,
       });
       setRejectingItem(null);
-      setActionFeedback({
-        type: 'success',
-        message: t('consultant.reject_success'),
-      });
+      toast.success(t('consultant.reject_success'));
       await loadData();
     } catch (err) {
-      setActionFeedback({
-        type: 'error',
-        message: err instanceof ApiError ? err.message : t('common.error'),
-      });
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setActionFeedback({ type: 'error', message: msg });
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -276,12 +295,12 @@ export default function ConsultantDashboardView({ user }) {
   return (
     <div className="space-y-6">
       {/* Top Header Row for Consultant */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-gray-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <h1 className="font-heading font-bold text-2xl text-navy">
             {t('dashboard.welcome', { name: user?.name?.split(' ')[0] || '' })}
           </h1>
-          <p className="text-gray-500 text-sm mt-0.5">
+          <p className="text-slate-600 text-sm mt-0.5">
             {t('consultant.portal_subtitle')}
           </p>
         </div>
@@ -303,9 +322,10 @@ export default function ConsultantDashboardView({ user }) {
           <button
             type="button"
             onClick={() => setActionFeedback(null)}
-            className="text-gray-400 hover:text-gray-600 font-bold ml-2"
+            className="text-slate-600 hover:text-navy font-bold ml-2 p-1"
+            aria-label={t('common.close')}
           >
-            ✕
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -331,11 +351,7 @@ export default function ConsultantDashboardView({ user }) {
           />
 
           {/* Loading & Error States */}
-          {loading && (
-            <div className="flex justify-center py-16">
-              <Spinner size="lg" />
-            </div>
-          )}
+          {loading && <ConsultationListSkeleton count={4} />}
 
           {error && !loading && (
             <ErrorBox message={error} onRetry={loadData} />
@@ -344,7 +360,7 @@ export default function ConsultantDashboardView({ user }) {
           {/* Empty State */}
           {!loading && !error && filteredConsultations.length === 0 && (
             <EmptyState
-              icon="📋"
+              icon={<ClipboardList className="w-7 h-7" aria-hidden="true" />}
               title={
                 statusTab !== 'all' || searchQuery || selectedService
                   ? t('dashboard.no_results')
@@ -376,9 +392,47 @@ export default function ConsultantDashboardView({ user }) {
         {/* Kolom Kanan: Panel Aktivitas & Jadwal Sesi (1 span) */}
         <div className="space-y-5">
           <ConsultantActivityPanel activities={recentActivities} />
-          <ConsultantSchedulePanel schedules={[]} />
+          <ConsultantSchedulePanel schedules={upcomingSchedules} />
         </div>
       </div>
+
+      {/* Accept Confirmation Modal */}
+      <Modal
+        open={Boolean(acceptingItem)}
+        title={t('consultant.accept_confirm_title')}
+        onClose={() => !actionLoading && setAcceptingItem(null)}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">{t('consultant.accept_confirm_desc')}</p>
+          {acceptingItem && (
+            <div className="bg-cream p-3 rounded-xl border border-cream-dark text-xs">
+              <p className="font-mono font-bold text-teal-dark">{acceptingItem.code}</p>
+              <p className="font-semibold text-navy mt-0.5">{acceptingItem.manuscript_title}</p>
+            </div>
+          )}
+          <div className="flex gap-3 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              disabled={actionLoading}
+              onClick={() => setAcceptingItem(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              className="flex-1"
+              disabled={actionLoading}
+              onClick={handleConfirmAccept}
+            >
+              {actionLoading ? <Spinner size="sm" /> : t('consultant.btn_accept')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Reject Reason Confirmation Modal */}
       <ConsultantRejectModal

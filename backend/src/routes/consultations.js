@@ -11,6 +11,7 @@ const {
   submitManuscriptReview,
   submitConsultationRating,
   downloadReviewAttachment,
+  updateConsultationSession,
 } = require('../controllers/consultationController');
 const { handleUpload, uploadManuscript } = require('../controllers/manuscriptController');
 const { handleProofUpload, uploadPaymentProof } = require('../controllers/paymentController');
@@ -46,6 +47,14 @@ router.get('/:id', requireAuth, getConsultation);
 
 // PATCH /api/consultations/:id/assign – hanya admin
 router.patch('/:id/assign', requireAuth, requireRole('admin'), assignConsultant);
+
+// PATCH /api/consultations/:id/session – jadwal sesi Zoom/Offline (hanya konsultan ditugaskan atau admin; client & owner 403)
+router.patch(
+  '/:id/session',
+  requireAuth,
+  requireRole('consultant', 'admin'),
+  updateConsultationSession
+);
 
 // PATCH /api/consultations/:id/status – konsultan, admin, atau klien (untuk cancel)
 router.patch(
@@ -109,7 +118,12 @@ router.post(
   sendMessage
 );
 
-// PATCH /api/consultations/:id/messages/read – tandai pesan sebagai dibaca
-router.patch('/:id/messages/read', requireAuth, markMessagesAsRead);
+// PATCH /api/consultations/:id/messages/read – tandai pesan sebagai dibaca (owner ditolak 403)
+router.patch(
+  '/:id/messages/read',
+  requireAuth,
+  requireRole('client', 'consultant', 'admin'),
+  markMessagesAsRead
+);
 
 module.exports = router;

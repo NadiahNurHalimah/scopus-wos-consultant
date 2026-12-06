@@ -1,19 +1,24 @@
--- Scientia Advantage: Migrasi Skema Halaman Detail Konsultasi
--- Tanggal: 28 November 2026
+-- Scientia Advantage: Migrasi 005 - Pembaruan Skema Detail Konsultasi, Review & Rating
+-- Salinan kompatibel MySQL 8.0 & MariaDB 10+ (sumber utama ada di backend/database/migrations/005_detail_consultation_enhancements.sql)
 
-SET NAMES utf8mb4;
+ALTER TABLE consultations
+  ADD COLUMN deadline DATE NULL AFTER status;
 
--- 1. Tambah kolom notes di consultation_status_logs bila belum ada
-ALTER TABLE consultation_status_logs 
-  ADD COLUMN IF NOT EXISTS notes TEXT NULL AFTER changed_by;
+ALTER TABLE consultations
+  ADD COLUMN rejection_reason TEXT NULL AFTER deadline;
 
--- 2. Tambah kolom status, change_summary, file_type di manuscripts bila belum ada
-ALTER TABLE manuscripts 
-  ADD COLUMN IF NOT EXISTS status ENUM('waiting_review', 'reviewed', 'revision_needed', 'approved') NOT NULL DEFAULT 'waiting_review' AFTER size_bytes,
-  ADD COLUMN IF NOT EXISTS change_summary TEXT NULL AFTER status,
-  ADD COLUMN IF NOT EXISTS file_type ENUM('manuscript', 'final_deliverable') NOT NULL DEFAULT 'manuscript' AFTER change_summary;
+ALTER TABLE consultation_status_logs
+  ADD COLUMN notes TEXT NULL AFTER changed_by;
 
--- 3. Tabel reviews terstruktur naskah oleh konsultan/pembimbing
+ALTER TABLE manuscripts
+  ADD COLUMN status ENUM('waiting_review', 'reviewed', 'revision_needed', 'approved') NOT NULL DEFAULT 'waiting_review' AFTER size_bytes;
+
+ALTER TABLE manuscripts
+  ADD COLUMN change_summary TEXT NULL AFTER status;
+
+ALTER TABLE manuscripts
+  ADD COLUMN file_type ENUM('manuscript', 'final_deliverable') NOT NULL DEFAULT 'manuscript' AFTER change_summary;
+
 CREATE TABLE IF NOT EXISTS manuscript_reviews (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   consultation_id INT UNSIGNED NOT NULL,
@@ -31,7 +36,6 @@ CREATE TABLE IF NOT EXISTS manuscript_reviews (
   FOREIGN KEY (reviewer_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 4. Tabel ulasan / rating konsultasi oleh klien (setelah status selesai)
 CREATE TABLE IF NOT EXISTS consultation_ratings (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   consultation_id INT UNSIGNED NOT NULL UNIQUE,

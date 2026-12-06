@@ -29,8 +29,12 @@ async function executeSqlFile(connection, filePath) {
       try {
         await connection.query(sql);
       } catch (err) {
-        // Abaikan error duplicate column jika migrasi sudah pernah jalan
-        if (err.code === 'ER_DUP_FIELDNAME' || err.code === 'ER_TABLE_EXISTS_ERROR') {
+        // Abaikan error duplicate column/index/table jika migrasi sudah pernah jalan
+        if (
+          err.code === 'ER_DUP_FIELDNAME' ||
+          err.code === 'ER_TABLE_EXISTS_ERROR' ||
+          err.code === 'ER_DUP_KEYNAME'
+        ) {
           continue;
         }
         throw err;

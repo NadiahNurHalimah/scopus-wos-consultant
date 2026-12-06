@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Check, X } from 'lucide-react';
 
 function formatDateTime(d) {
   if (!d) return null;
@@ -44,7 +45,7 @@ export default function StatusTracker({ currentStatus, statusLogs = [] }) {
   const cancelAtIdx = mainFlow.findIndex((s) => s.key === cancelledAtStatus);
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 shadow-sm overflow-x-auto">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-sm overflow-x-auto">
       <div className="flex items-start sm:items-center justify-between min-w-[620px] gap-2">
         {mainFlow.map((step, i) => {
           let isPassed = false;
@@ -80,13 +81,13 @@ export default function StatusTracker({ currentStatus, statusLogs = [] }) {
                       ? 'bg-navy text-white border-2 border-navy ring-4 ring-navy/10'
                       : isPassed
                       ? 'bg-teal text-white border-2 border-teal'
-                      : 'bg-gray-100 text-gray-400 border border-gray-200'
+                      : 'bg-slate-100 text-slate-600 border border-slate-200/80'
                   }`}
                 >
                   {isCancelledHere ? (
-                    '✕'
+                    <X className="w-4 h-4" aria-hidden="true" />
                   ) : isPassed ? (
-                    '✓'
+                    <Check className="w-4 h-4" aria-hidden="true" />
                   ) : (
                     i + 1
                   )}
@@ -100,8 +101,8 @@ export default function StatusTracker({ currentStatus, statusLogs = [] }) {
                       : isCurrent
                       ? 'text-navy font-extrabold'
                       : isPassed
-                      ? 'text-teal font-semibold'
-                      : 'text-gray-400'
+                      ? 'text-teal-dark font-semibold'
+                      : 'text-slate-600'
                   }`}
                 >
                   {step.label}
@@ -114,7 +115,7 @@ export default function StatusTracker({ currentStatus, statusLogs = [] }) {
                   </span>
                 ) : isPassed || isCurrent ? (
                   stepDate && (
-                    <span className="text-[10px] text-gray-500 mt-1">
+                    <span className="text-[10px] text-slate-600 mt-1">
                       {formatDateTime(stepDate)}
                     </span>
                   )
@@ -130,10 +131,10 @@ export default function StatusTracker({ currentStatus, statusLogs = [] }) {
                         ? 'bg-teal'
                         : i === cancelAtIdx
                         ? 'bg-rose-300 border-t border-dashed border-rose-400'
-                        : 'bg-gray-200'
+                        : 'bg-slate-200'
                       : i < currentIdx
                       ? 'bg-teal'
-                      : 'bg-gray-200'
+                      : 'bg-slate-200'
                   }`}
                 />
               )}

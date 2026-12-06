@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { SITE } from '../config/site';
@@ -7,10 +8,14 @@ export default function Footer() {
   const year  = new Date().getFullYear();
 
   const links = [
-    { href: '/#layanan',    label: t('nav.services') },
-    { href: '/#cara-kerja', label: t('nav.how') },
-    { href: '/#faq',        label: t('nav.faq') },
-    { href: '/#kontak',     label: t('nav.contact') },
+    { to: '/program',          label: t('nav.programs') },
+    { to: '/referensi-paper',  label: t('nav.references') },
+    { to: '/artikel',          label: t('nav.articles') },
+    { to: '/kerjasama-kampus', label: t('nav.institution_mou') },
+    { to: '/cek-paper',        label: t('nav.track_paper') },
+    { to: '/diagnosa',         label: t('nav.free_diagnosis') },
+    { href: '/#faq',           label: t('nav.faq') },
+    { href: '/#kontak',        label: t('nav.contact') },
   ];
 
   return (
@@ -36,14 +41,24 @@ export default function Footer() {
             </h3>
             <ul className="space-y-2.5">
               {links.map((l) => (
-                <li key={l.href}>
-                  <a
-                    href={l.href}
-                    className="text-white/80 hover:text-teal-light text-sm transition-colors duration-150 inline-flex items-center gap-1.5"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal" aria-hidden="true" />
-                    <span>{l.label}</span>
-                  </a>
+                <li key={l.to || l.href}>
+                  {l.to ? (
+                    <Link
+                      to={l.to}
+                      className="text-white/80 hover:text-teal-light text-sm transition-colors duration-150 inline-flex items-center gap-1.5"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal" aria-hidden="true" />
+                      <span>{l.label}</span>
+                    </Link>
+                  ) : (
+                    <a
+                      href={l.href}
+                      className="text-white/80 hover:text-teal-light text-sm transition-colors duration-150 inline-flex items-center gap-1.5"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal" aria-hidden="true" />
+                      <span>{l.label}</span>
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

@@ -2,18 +2,24 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  BookMarked,
   Briefcase,
   Building2,
+  CalendarDays,
   Check,
+  ClipboardCheck,
   Clock,
   CreditCard,
   Crown,
   Download,
   Eye,
+  FileDown,
+  FileSearch,
   FileText,
   FlaskConical,
   GraduationCap,
   Info,
+  MapPin,
   MessageSquare,
   Pencil,
   Plus,
@@ -22,7 +28,9 @@ import {
   Target,
   Trash2,
   User,
+  Video,
   X,
+  GraduationCap as ClientGraduationIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -32,6 +40,8 @@ import {
   payments as paymentApi,
   settings as settingsApi,
   admin as adminApi,
+  clientApi,
+  publicApi,
   ApiError,
 } from '../lib/api';
 import {
@@ -46,9 +56,18 @@ import {
   Textarea,
   Modal,
 } from '../components/ui';
-<<<<<<< Updated upstream
 import ConsultantDashboardView from '../components/dashboard/ConsultantDashboardView';
-=======
+import AdminBatchesTab from '../components/dashboard/AdminBatchesTab';
+import AdminLeadsTab from '../components/dashboard/AdminLeadsTab';
+import AdminCmsTab from '../components/dashboard/AdminCmsTab';
+import ExportCsvButton from '../components/dashboard/ExportCsvButton';
+import {
+  ClientArticlesSection,
+  ClientEmptyConsultationShowcase,
+  ExploreProgramsTab,
+  MyClassesTab,
+  QuickEnrollModal,
+} from '../components/dashboard/ClientPortalSections';
 import {
   AdminServicesSkeleton,
   ConsultationListSkeleton,
@@ -56,7 +75,6 @@ import {
   SettingsFormSkeleton,
 } from '../components/Skeletons';
 import CountUp from '../components/CountUp';
->>>>>>> Stashed changes
 
 // ─── Status label helper ───────────────────────────────────────────────────────
 function useStatusLabel() {
@@ -90,12 +108,24 @@ function NewConsultationModal({ open, onClose, onCreated }) {
   const lang = i18n.language?.slice(0, 2) || 'id';
 
   const [services, setServices] = useState([]);
+  const [consultOptions, setConsultOptions] = useState({
+    offline_office_location: '',
+    session_hours: '',
+    session_duration: '',
+    consultants: [],
+  });
   const [form, setForm] = useState({
     service_id: '',
     manuscript_title: '',
     field: '',
     target_index: '',
     target_quartile: '',
+    target_journal: '',
+    consultation_mode: 'async',
+    preferred_consultant_id: '',
+    session_date: '',
+    session_time: '',
+    mask_title_public: true,
     notes: '',
   });
   const [errors, setErrors] = useState({});
@@ -107,7 +137,14 @@ function NewConsultationModal({ open, onClose, onCreated }) {
       servicesApi
         .list()
         .then((d) => setServices(d.data || []))
-        .catch(() => {});
+        .catch(() => { });
+
+      settingsApi
+        .consultationOptions()
+        .then((res) => {
+          if (res.data) setConsultOptions(res.data);
+        })
+        .catch(() => { });
 
       // Auto pre-fill dari profil pengguna
       if (user) {
@@ -136,6 +173,10 @@ function NewConsultationModal({ open, onClose, onCreated }) {
     if (!form.manuscript_title.trim()) errs.manuscript_title = t('consultation.title_required');
     else if (form.manuscript_title.trim().length < 5)
       errs.manuscript_title = t('consultation.title_min');
+    if (form.consultation_mode !== 'async') {
+      if (!form.session_date) errs.session_date = t('session.date_required');
+      if (!form.session_time) errs.session_time = t('session.time_required');
+    }
     return errs;
   }
 
@@ -149,12 +190,24 @@ function NewConsultationModal({ open, onClose, onCreated }) {
 
     setLoading(true);
     try {
+      const isSync = form.consultation_mode !== 'async';
       const payload = {
         service_id: Number(form.service_id),
         manuscript_title: form.manuscript_title.trim(),
         field: form.field || undefined,
         target_index: form.target_index || undefined,
         target_quartile: form.target_quartile || undefined,
+        target_journal: form.target_journal.trim() || undefined,
+        consultation_mode: form.consultation_mode,
+        preferred_consultant_id:
+          isSync && form.preferred_consultant_id
+            ? Number(form.preferred_consultant_id)
+            : undefined,
+        requested_session_at:
+          isSync && form.session_date && form.session_time
+            ? `${form.session_date} ${form.session_time}:00`
+            : undefined,
+        mask_title_public: form.mask_title_public,
         notes: form.notes || undefined,
       };
       const data = await consultApi.create(payload);
@@ -167,6 +220,12 @@ function NewConsultationModal({ open, onClose, onCreated }) {
         field: '',
         target_index: '',
         target_quartile: '',
+        target_journal: '',
+        consultation_mode: 'async',
+        preferred_consultant_id: '',
+        session_date: '',
+        session_time: '',
+        mask_title_public: true,
         notes: '',
       });
     } catch (err) {
@@ -294,6 +353,164 @@ function NewConsultationModal({ open, onClose, onCreated }) {
           </Select>
         </div>
 
+        <Input
+          id="target_journal"
+          name="target_journal"
+          type="text"
+          label={t('consultation.target_journal')}
+          value={form.target_journal}
+          onChange={change}
+          placeholder={t('consultation.target_journal_placeholder')}
+        />
+
+        {/* Mode Konsultasi (Chat, Zoom, Tatap Muka Offline) */}
+        <div className="space-y-2">
+          <span className="label">{t('session.mode_label')}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {[
+              { key: 'async', label: t('session.mode_async_short'), desc: t('session.mode_async_hint'), Icon: MessageSquare },
+              { key: 'zoom', label: t('session.mode_zoom_short'), desc: t('session.mode_zoom_hint'), Icon: Video },
+              { key: 'offline', label: t('session.mode_offline_short'), desc: t('session.mode_offline_hint'), Icon: MapPin },
+            ].map(({ key, label, desc, Icon: ModeIcon }) => {
+              const active = form.consultation_mode === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({ ...f, consultation_mode: key }));
+                    setErrors((er) => {
+                      const c = { ...er };
+                      delete c.session_date;
+                      delete c.session_time;
+                      return c;
+                    });
+                  }}
+                  aria-pressed={active}
+                  className={`text-left p-2.5 rounded-xl border transition-all duration-150 ${
+                    active
+                      ? 'border-teal bg-teal-light/60 ring-1 ring-teal'
+                      : 'border-slate-200 bg-white hover:border-teal/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-heading font-bold text-xs text-navy">
+                    <ModeIcon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-teal-dark' : 'text-slate-500'}`} aria-hidden="true" />
+                    <span>{label}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{desc}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {form.consultation_mode !== 'async' && (
+          <div className="p-3.5 rounded-xl bg-teal-light/35 border border-teal/30 space-y-3 animate-fade-in">
+            <div className="text-xs text-navy space-y-1">
+              {consultOptions.session_hours && (
+                <p className="flex items-start gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-teal-dark shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong className="font-semibold">{t('session.hours_label')}:</strong>{' '}
+                    {consultOptions.session_hours}
+                    {consultOptions.session_duration ? ` (${consultOptions.session_duration})` : ''}
+                  </span>
+                </p>
+              )}
+              {form.consultation_mode === 'offline' && (
+                <p className="flex items-start gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-teal-dark shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong className="font-semibold">{t('session.office_location_label')}:</strong>{' '}
+                    {consultOptions.offline_office_location || t('session.office_location_tbd')}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <Select
+              id="preferred_consultant_id"
+              name="preferred_consultant_id"
+              label={`${t('session.preferred_consultant')} (opsional)`}
+              value={form.preferred_consultant_id}
+              onChange={change}
+            >
+              <option value="">{t('session.preferred_any')}</option>
+              {(consultOptions.consultants || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}{c.research_field ? ` — ${c.research_field}` : ''}
+                </option>
+              ))}
+            </Select>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                id="session_date"
+                name="session_date"
+                type="date"
+                min={new Date().toISOString().split('T')[0]}
+                label={t('session.requested_date')}
+                value={form.session_date}
+                onChange={change}
+                error={errors.session_date}
+                required
+              />
+              <Input
+                id="session_time"
+                name="session_time"
+                type="time"
+                label={t('session.requested_time')}
+                value={form.session_time}
+                onChange={change}
+                error={errors.session_time}
+                required
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-slate-600 font-medium">{t('session.quick_times')}:</span>
+              {['09:00', '11:00', '14:00', '16:00', '19:30'].map((slot) => (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({ ...f, session_time: slot }));
+                    setErrors((er) => {
+                      const c = { ...er };
+                      delete c.session_time;
+                      return c;
+                    });
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
+                    form.session_time === slot
+                      ? 'bg-navy text-white border-navy'
+                      : 'bg-white text-navy border-slate-300 hover:border-teal'
+                  }`}
+                >
+                  {slot} WIB
+                </button>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              {t('session.request_note')}
+            </p>
+          </div>
+        )}
+
+        <label className="flex items-start gap-2.5 p-3 rounded-xl bg-cream border border-cream-dark cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.mask_title_public}
+            onChange={(e) => setForm((f) => ({ ...f, mask_title_public: e.target.checked }))}
+            className="mt-0.5 rounded border-slate-300 text-teal focus:ring-teal"
+          />
+          <span className="text-xs text-navy leading-snug">
+            <span className="font-semibold block">{t('consultation.mask_title_public')}</span>
+            <span className="text-slate-600">{t('consultation.mask_title_public_hint')}</span>
+          </span>
+        </label>
+
         <Textarea
           id="notes"
           name="notes"
@@ -349,9 +566,26 @@ function ConsultationCard({ c, currentUserRole }) {
               </span>
             )}
           </div>
-          <p className="text-slate-600 font-mono text-xs mt-0.5">{c.code}</p>
+          <div className="flex flex-wrap items-center gap-2 mt-0.5">
+            <p className="text-slate-600 font-mono text-xs">{c.code}</p>
+            {c.tracking_code && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-light text-teal-dark border border-teal/25">
+                <FileSearch className="w-3 h-3" aria-hidden="true" />
+                <span>{c.tracking_code}</span>
+              </span>
+            )}
+          </div>
         </div>
-        <StatusBadge status={c.status} label={statusLabel(c.status)} />
+        <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
+          {c.status === 'awaiting_payment' &&
+            Number(c.has_payment_proof) === 1 &&
+            c.latest_payment_status === 'pending' && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border bg-sky-50 text-sky-800 border-sky-300 whitespace-nowrap">
+                {t('payment.status_awaiting')}
+              </span>
+            )}
+          <StatusBadge status={c.status} label={statusLabel(c.status)} />
+        </div>
       </div>
 
       <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
@@ -383,6 +617,21 @@ function ConsultationCard({ c, currentUserRole }) {
             <span>{c.target_index}</span>
           </span>
         )}
+        {c.consultation_mode && c.consultation_mode !== 'async' && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-teal-light/70 text-teal-dark border border-teal/25">
+            {c.consultation_mode === 'zoom' ? (
+              <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {c.consultation_mode === 'zoom' ? 'Zoom' : 'Offline'}
+              {c.scheduled_at || c.requested_session_at
+                ? ` · ${formatDate(c.scheduled_at || c.requested_session_at)}`
+                : ''}
+            </span>
+          </span>
+        )}
         <span className="ml-auto font-medium text-slate-600">{formatDate(c.created_at)}</span>
       </div>
     </Link>
@@ -406,6 +655,7 @@ function AdminPaymentsTab({ isOwner = false }) {
   const [actionLoading, setActionLoading] = useState(false);
   const [actionErr, setActionErr] = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState(null);
 
   const loadPayments = useCallback(() => {
     setLoading(true);
@@ -437,6 +687,24 @@ function AdminPaymentsTab({ isOwner = false }) {
       toast.error(err instanceof ApiError ? err.message : t('common.error'));
     } finally {
       setDownloadingId(null);
+    }
+  }
+
+  async function downloadInvoice(pId, code) {
+    setDownloadingInvoiceId(pId);
+    try {
+      const blob = await paymentApi.downloadInvoice(pId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoice_${code || pId}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(t('docs.invoice_downloaded'));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t('common.error'));
+    } finally {
+      setDownloadingInvoiceId(null);
     }
   }
 
@@ -488,27 +756,29 @@ function AdminPaymentsTab({ isOwner = false }) {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                statusFilter === st
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${statusFilter === st
                   ? 'bg-navy text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-teal-light hover:text-teal-dark'
-              }`}
+                }`}
             >
               {st === '' ? t('dashboard.filter_all') : t(`payment.status_${st}`)}
             </button>
           ))}
         </div>
 
-        <div className="w-full sm:w-64">
-          <Input
-            id="p_search"
-            type="text"
-            placeholder={t('dashboard.search_placeholder')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="!py-2 text-xs"
-            rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
-          />
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex-1 sm:w-64">
+            <Input
+              id="p_search"
+              type="text"
+              placeholder={t('dashboard.search_placeholder')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="!py-2 text-xs"
+              rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
+            />
+          </div>
+          <ExportCsvButton type="payments" />
         </div>
       </div>
 
@@ -523,7 +793,9 @@ function AdminPaymentsTab({ isOwner = false }) {
         />
       ) : (
         <div className="space-y-3">
-          {paymentsList.map((p) => (
+          {paymentsList.map((p) => {
+            const pDisplayStatus = p.status === 'pending' && p.proof_path ? 'awaiting' : p.status;
+            return (
             <div key={p.id} className="card hover:border-teal transition-all duration-200">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                 <div>
@@ -533,7 +805,7 @@ function AdminPaymentsTab({ isOwner = false }) {
                     {p.client_name} ({p.client_email})
                   </p>
                 </div>
-                <PaymentStatusBadge status={p.status} label={t(`payment.status_${p.status}`)} />
+                <PaymentStatusBadge status={pDisplayStatus} label={t(`payment.status_${pDisplayStatus}`)} />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
@@ -544,6 +816,25 @@ function AdminPaymentsTab({ isOwner = false }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => downloadInvoice(p.id, p.consultation_code || p.code)}
+                    disabled={downloadingInvoiceId === p.id}
+                    className="btn-secondary !py-1.5 !px-3 !text-xs !min-h-[36px]"
+                  >
+                    {downloadingInvoiceId === p.id ? (
+                      <>
+                        <Spinner size="sm" />
+                        <span>{t('docs.downloading_invoice')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileDown className="w-3.5 h-3.5 text-teal-dark" aria-hidden="true" />
+                        <span>{t('docs.download_invoice')}</span>
+                      </>
+                    )}
+                  </button>
+
                   {p.proof_path && (
                     <button
                       type="button"
@@ -598,7 +889,8 @@ function AdminPaymentsTab({ isOwner = false }) {
                 </p>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -651,13 +943,16 @@ function AdminPaymentsTab({ isOwner = false }) {
   );
 }
 
-// ─── TAB: Admin Settings (Rekening Transfer) ───────────────────────────────────
+// ─── TAB: Admin Settings (Rekening Transfer & Sesi Konsultasi) ─────────────────
 function AdminSettingsTab({ isOwner = false }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [bank, setBank] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
+  const [offlineLocation, setOfflineLocation] = useState('');
+  const [sessionHours, setSessionHours] = useState('');
+  const [sessionDuration, setSessionDuration] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -671,6 +966,9 @@ function AdminSettingsTab({ isOwner = false }) {
         setBank(s.payment_bank || '');
         setAccountNumber(s.payment_account_number || '');
         setAccountName(s.payment_account_name || '');
+        setOfflineLocation(s.offline_office_location || '');
+        setSessionHours(s.consultation_session_hours || '');
+        setSessionDuration(s.consultation_session_duration || '');
       })
       .catch((e) => setErr(e instanceof ApiError ? e.message : t('common.error')))
       .finally(() => setLoading(false));
@@ -686,6 +984,9 @@ function AdminSettingsTab({ isOwner = false }) {
         payment_bank: bank.trim(),
         payment_account_number: accountNumber.trim(),
         payment_account_name: accountName.trim(),
+        offline_office_location: offlineLocation.trim(),
+        consultation_session_hours: sessionHours.trim(),
+        consultation_session_duration: sessionDuration.trim(),
       });
       setMsg(t('admin.settings_saved'));
       toast.success(t('admin.settings_saved'));
@@ -746,6 +1047,45 @@ function AdminSettingsTab({ isOwner = false }) {
           disabled={isOwner}
           required
         />
+
+        <div className="pt-4 border-t border-slate-200 space-y-4">
+          <div>
+            <h3 className="font-heading font-bold text-navy text-base flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+              <span>{t('admin.session_settings_title')}</span>
+            </h3>
+            <p className="text-slate-600 text-xs mt-0.5">{t('admin.session_settings_desc')}</p>
+          </div>
+
+          <Textarea
+            id="s_offline_loc"
+            label={t('admin.offline_location_label')}
+            value={offlineLocation}
+            onChange={(e) => setOfflineLocation(e.target.value)}
+            placeholder={t('admin.offline_location_placeholder')}
+            disabled={isOwner}
+            className="!min-h-[76px]"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              id="s_hours"
+              label={t('admin.session_hours_label')}
+              value={sessionHours}
+              onChange={(e) => setSessionHours(e.target.value)}
+              placeholder={t('admin.session_hours_placeholder')}
+              disabled={isOwner}
+            />
+            <Input
+              id="s_duration"
+              label={t('admin.session_duration_label')}
+              value={sessionDuration}
+              onChange={(e) => setSessionDuration(e.target.value)}
+              placeholder={t('admin.session_duration_placeholder')}
+              disabled={isOwner}
+            />
+          </div>
+        </div>
         {isOwner ? (
           <p className="flex items-center justify-center gap-1.5 text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 font-medium">
             <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -910,11 +1250,10 @@ function AdminServicesTab({ isOwner = false }) {
                     {lang === 'en' ? s.name_en : s.name_id}
                   </h3>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-                      s.is_active
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${s.is_active
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : 'bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
+                      }`}
                   >
                     {s.is_active ? t('admin.service_active') : t('admin.service_inactive')}
                   </span>
@@ -1058,6 +1397,20 @@ export default function DashboardPage() {
   // Admin active top tab
   const [activeAdminTab, setActiveAdminTab] = useState('consultations');
 
+  // Client portal active tab & data
+  const [clientTab, setClientTab] = useState('consultations');
+  const [batches, setBatches] = useState([]);
+  const [batchesLoading, setBatchesLoading] = useState(false);
+  const [batchesErr, setBatchesErr] = useState('');
+  const [enrollments, setEnrollments] = useState([]);
+  const [enrollPaymentInfo, setEnrollPaymentInfo] = useState(null);
+  const [enrollmentsLoading, setEnrollmentsLoading] = useState(false);
+  const [enrollmentsErr, setEnrollmentsErr] = useState('');
+  const [articles, setArticles] = useState([]);
+  const [articlesLoading, setArticlesLoading] = useState(false);
+  const [articlesErr, setArticlesErr] = useState('');
+  const [quickEnrollBatch, setQuickEnrollBatch] = useState(null);
+
   // Consultations state
   const [allConsultations, setAllConsultations] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -1087,6 +1440,46 @@ export default function DashboardPage() {
       loadConsultations();
     }
   }, [activeAdminTab, loadConsultations]);
+
+  const loadBatches = useCallback(() => {
+    setBatchesLoading(true);
+    setBatchesErr('');
+    publicApi.batches
+      .list({ limit: 12 })
+      .then((res) => setBatches(res.data || []))
+      .catch((err) => setBatchesErr(err instanceof ApiError ? err.message : t('common.error')))
+      .finally(() => setBatchesLoading(false));
+  }, [t]);
+
+  const loadEnrollments = useCallback(() => {
+    setEnrollmentsLoading(true);
+    setEnrollmentsErr('');
+    clientApi
+      .enrollments()
+      .then((res) => {
+        setEnrollments(res.data || []);
+        if (res.payment_info) setEnrollPaymentInfo(res.payment_info);
+      })
+      .catch((err) => setEnrollmentsErr(err instanceof ApiError ? err.message : t('common.error')))
+      .finally(() => setEnrollmentsLoading(false));
+  }, [t]);
+
+  const loadArticles = useCallback(() => {
+    setArticlesLoading(true);
+    setArticlesErr('');
+    publicApi.articles
+      .list({ limit: 4 })
+      .then((res) => setArticles(res.data || []))
+      .catch((err) => setArticlesErr(err instanceof ApiError ? err.message : t('common.error')))
+      .finally(() => setArticlesLoading(false));
+  }, [t]);
+
+  useEffect(() => {
+    if (role !== 'client') return;
+    loadBatches();
+    loadEnrollments();
+    loadArticles();
+  }, [role, loadBatches, loadEnrollments, loadArticles]);
 
   // Tab definitions: Semua, Menunggu pembayaran, Berjalan, Selesai, Dibatalkan
   const STATUS_TABS = useMemo(() => {
@@ -1155,7 +1548,6 @@ export default function DashboardPage() {
     };
   }, [allConsultations]);
 
-<<<<<<< Updated upstream
   // Render Khusus Role PEMBIMBING / KONSULTAN AKADEMIK
   if (role === 'consultant') {
     return (
@@ -1166,14 +1558,16 @@ export default function DashboardPage() {
       </div>
     );
   }
-=======
+
   const adminTabs = [
     { id: 'consultations', label: t('dashboard.tab_consultations'), Icon: FileText },
     { id: 'payments', label: t('dashboard.tab_payments'), Icon: CreditCard },
+    { id: 'batches', label: t('dashboard.tab_batches'), Icon: CalendarDays },
+    { id: 'leads', label: t('dashboard.tab_leads'), Icon: ClipboardCheck },
+    { id: 'cms', label: t('dashboard.tab_cms'), Icon: BookMarked },
     { id: 'settings', label: t('dashboard.tab_settings'), Icon: Building2 },
     { id: 'services', label: t('dashboard.tab_services'), Icon: Settings },
   ];
->>>>>>> Stashed changes
 
   return (
     <div className="min-h-screen bg-cream pt-20">
@@ -1188,10 +1582,10 @@ export default function DashboardPage() {
               {role === 'admin'
                 ? 'Portal Manajemen Admin Scientia Advantage'
                 : role === 'consultant'
-                ? 'Portal Konsultan Akademik'
-                : role === 'owner'
-                ? t('owner.portal_subtitle')
-                : t('dashboard.my_consultations')}
+                  ? 'Portal Konsultan Akademik'
+                  : role === 'owner'
+                    ? t('owner.portal_subtitle')
+                    : t('client_portal.subtitle')}
             </p>
           </div>
 
@@ -1296,6 +1690,64 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* Top Tabs for Client Portal + Workspace */}
+        {role === 'client' && (
+          <div
+            className="flex border-b border-slate-200 mb-6 gap-2 sm:gap-4 overflow-x-auto"
+            role="tablist"
+            aria-label={t('client_portal.subtitle')}
+          >
+            {[
+              {
+                key: 'consultations',
+                label: t('client_portal.tab_consultations'),
+                count: allConsultations.length,
+                icon: <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />,
+              },
+              {
+                key: 'programs',
+                label: t('client_portal.tab_explore_programs'),
+                count: batches.length,
+                icon: <ClientGraduationIcon className="w-4 h-4 shrink-0" aria-hidden="true" />,
+              },
+              {
+                key: 'my_classes',
+                label: t('client_portal.tab_my_classes'),
+                count: enrollments.length,
+                icon: null,
+              },
+            ].map((tab) => {
+              const active = clientTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setClientTab(tab.key)}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+                    active
+                      ? 'border-navy text-navy'
+                      : 'border-transparent text-slate-600 hover:text-navy'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold ${
+                        active ? 'bg-navy text-white' : 'bg-slate-200/80 text-slate-700'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Top Tabs for Admin & Owner */}
         {(role === 'admin' || role === 'owner') && (
           <div className="flex border-b border-slate-200 mb-6 gap-2 sm:gap-4 overflow-x-auto">
@@ -1304,11 +1756,10 @@ export default function DashboardPage() {
                 key={id}
                 type="button"
                 onClick={() => setActiveAdminTab(id)}
-                className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors duration-150 ${
-                  activeAdminTab === id
+                className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors duration-150 ${activeAdminTab === id
                     ? 'border-teal text-navy font-bold'
                     : 'border-transparent text-slate-600 hover:text-navy hover:border-teal/40'
-                }`}
+                  }`}
               >
                 <Icon className={`w-4 h-4 ${activeAdminTab === id ? 'text-teal-dark' : 'text-slate-500'}`} aria-hidden="true" />
                 <span>{label}</span>
@@ -1317,8 +1768,8 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* TAB: Consultations (All roles) */}
-        {activeAdminTab === 'consultations' && (
+        {/* TAB: Consultations (All roles; Client only when clientTab === 'consultations') */}
+        {(role !== 'client' || clientTab === 'consultations') && activeAdminTab === 'consultations' && (
           <div className="space-y-4">
             {/* Status Filter Tabs (Target G) & Search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-sm">
@@ -1328,19 +1779,17 @@ export default function DashboardPage() {
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-150 flex items-center gap-1.5 ${
-                      statusTab === tab.key
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-150 flex items-center gap-1.5 ${statusTab === tab.key
                         ? 'bg-navy text-white'
                         : 'bg-slate-100 text-slate-700 hover:bg-teal-light hover:text-teal-dark'
-                    }`}
+                      }`}
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
-                        statusTab === tab.key
+                      className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${statusTab === tab.key
                           ? 'bg-white/20 text-white'
                           : 'bg-white text-slate-700'
-                      }`}
+                        }`}
                     >
                       {tab.count}
                     </span>
@@ -1348,16 +1797,19 @@ export default function DashboardPage() {
                 ))}
               </div>
 
-              <div className="w-full sm:w-64 flex-shrink-0">
-                <Input
-                  id="c_search"
-                  type="text"
-                  placeholder={t('dashboard.search_placeholder')}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="!py-2 text-xs"
-                  rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
-                />
+              <div className="flex items-center gap-2 w-full sm:w-auto flex-shrink-0">
+                <div className="flex-1 sm:w-64">
+                  <Input
+                    id="c_search"
+                    type="text"
+                    placeholder={t('dashboard.search_placeholder')}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="!py-2 text-xs"
+                    rightElement={<Search className="w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />}
+                  />
+                </div>
+                {(role === 'admin' || role === 'owner') && <ExportCsvButton type="consultations" />}
               </div>
             </div>
 
@@ -1368,20 +1820,31 @@ export default function DashboardPage() {
               <ErrorBox message={error} onRetry={loadConsultations} />
             )}
 
-            {!loading && !error && filteredConsultations.length === 0 && (
-              <EmptyState
-                icon={<FileText className="w-7 h-7" aria-hidden="true" />}
-                title={statusTab !== 'all' || searchQuery ? t('dashboard.no_results') : t('dashboard.no_consultations')}
-                description={statusTab === 'all' && !searchQuery ? t('dashboard.no_consultations_desc') : ''}
-                action={
-                  role === 'client' && statusTab === 'all' && !searchQuery ? (
-                    <Button variant="primary" onClick={() => setShowNewModal(true)}>
-                      {t('dashboard.start_now')}
-                    </Button>
-                  ) : null
-                }
-              />
-            )}
+            {!loading &&
+              !error &&
+              filteredConsultations.length === 0 &&
+              (role === 'client' && statusTab === 'all' && !searchQuery && allConsultations.length === 0 ? (
+                <ClientEmptyConsultationShowcase
+                  batches={batches}
+                  batchesLoading={batchesLoading}
+                  onStartConsultation={() => setShowNewModal(true)}
+                  onQuickEnroll={(batch) => setQuickEnrollBatch(batch)}
+                  onExplorePrograms={() => setClientTab('programs')}
+                />
+              ) : (
+                <EmptyState
+                  icon={<FileText className="w-7 h-7" aria-hidden="true" />}
+                  title={statusTab !== 'all' || searchQuery ? t('dashboard.no_results') : t('dashboard.no_consultations')}
+                  description={statusTab === 'all' && !searchQuery ? t('dashboard.no_consultations_desc') : ''}
+                  action={
+                    role === 'client' && statusTab === 'all' && !searchQuery ? (
+                      <Button variant="primary" onClick={() => setShowNewModal(true)}>
+                        {t('dashboard.start_now')}
+                      </Button>
+                    ) : null
+                  }
+                />
+              ))}
 
             {!loading && !error && filteredConsultations.length > 0 && (
               <div className="space-y-3">
@@ -1398,6 +1861,21 @@ export default function DashboardPage() {
           <AdminPaymentsTab isOwner={role === 'owner'} />
         )}
 
+        {/* TAB: Batches & Enrollments (Admin & Owner — strict read-only untuk owner) */}
+        {(role === 'admin' || role === 'owner') && activeAdminTab === 'batches' && (
+          <AdminBatchesTab isOwner={role === 'owner'} />
+        )}
+
+        {/* TAB: Prospective Leads (Admin & Owner — strict read-only untuk owner) */}
+        {(role === 'admin' || role === 'owner') && activeAdminTab === 'leads' && (
+          <AdminLeadsTab isOwner={role === 'owner'} />
+        )}
+
+        {/* TAB: Referensi & CMS (Admin & Owner — strict read-only untuk owner) */}
+        {(role === 'admin' || role === 'owner') && activeAdminTab === 'cms' && (
+          <AdminCmsTab isOwner={role === 'owner'} />
+        )}
+
         {/* TAB: Transfer Settings (Admin & Owner) */}
         {(role === 'admin' || role === 'owner') && activeAdminTab === 'settings' && (
           <AdminSettingsTab isOwner={role === 'owner'} />
@@ -1407,6 +1885,40 @@ export default function DashboardPage() {
         {(role === 'admin' || role === 'owner') && activeAdminTab === 'services' && (
           <AdminServicesTab isOwner={role === 'owner'} />
         )}
+
+        {/* Client Portal Tab: Explore Programs & Bootcamps */}
+        {role === 'client' && clientTab === 'programs' && (
+          <ExploreProgramsTab
+            batches={batches}
+            loading={batchesLoading}
+            error={batchesErr}
+            onRetry={loadBatches}
+            onQuickEnroll={(batch) => setQuickEnrollBatch(batch)}
+          />
+        )}
+
+        {/* Client Portal Tab: My Classes / Enrollments */}
+        {role === 'client' && clientTab === 'my_classes' && (
+          <MyClassesTab
+            enrollments={enrollments}
+            paymentInfo={enrollPaymentInfo}
+            loading={enrollmentsLoading}
+            error={enrollmentsErr}
+            onRetry={loadEnrollments}
+            onProofUploaded={loadEnrollments}
+            onExplorePrograms={() => setClientTab('programs')}
+          />
+        )}
+
+        {/* Client Portal Section: Latest Articles & Education */}
+        {role === 'client' && (
+          <ClientArticlesSection
+            articles={articles}
+            loading={articlesLoading}
+            error={articlesErr}
+            onRetry={loadArticles}
+          />
+        )}
       </div>
 
       {/* New Consultation Modal for Client */}
@@ -1415,6 +1927,24 @@ export default function DashboardPage() {
         onClose={() => setShowNewModal(false)}
         onCreated={() => loadConsultations()}
       />
+
+      {/* Quick Batch Enrollment Modal for Client */}
+      {role === 'client' && quickEnrollBatch && (
+        <QuickEnrollModal
+          batch={quickEnrollBatch}
+          user={user}
+          paymentInfo={enrollPaymentInfo}
+          onClose={() => setQuickEnrollBatch(null)}
+          onSuccess={() => {
+            loadEnrollments();
+            loadBatches();
+          }}
+          onGoToMyClasses={() => {
+            setQuickEnrollBatch(null);
+            setClientTab('my_classes');
+          }}
+        />
+      )}
     </div>
   );
 }

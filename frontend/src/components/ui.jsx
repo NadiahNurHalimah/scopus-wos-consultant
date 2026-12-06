@@ -134,6 +134,10 @@ const PAYMENT_CONFIG = {
     classes: 'bg-amber-50 text-amber-900 border-amber-300',
     Icon: Clock,
   },
+  awaiting: {
+    classes: 'bg-sky-50 text-sky-800 border-sky-300',
+    Icon: Clock,
+  },
   paid: {
     classes: 'bg-emerald-50 text-emerald-800 border-emerald-300',
     Icon: CheckCircle2,
@@ -172,11 +176,11 @@ export function Card({ children, className = '' }) {
 // Button
 export function Button({ variant = 'primary', className = '', children, ...props }) {
   const variants = {
-    primary:       'btn-primary',
-    secondary:     'btn-secondary',
+    primary:         'btn-primary',
+    secondary:       'btn-secondary',
     'outline-white': 'btn-outline-white',
-    gold:          'btn-gold',
-    danger:        'btn-danger',
+    gold:            'btn-gold',
+    danger:          'btn-danger',
   };
   return (
     <button className={`${variants[variant] || 'btn-primary'} ${className}`} {...props}>
@@ -185,36 +189,27 @@ export function Button({ variant = 'primary', className = '', children, ...props
   );
 }
 
-<<<<<<< Updated upstream
-// Input
+// Input dengan garis fokus teal, tanda wajib (*), & pesan error di bawah kolom
 export function Input({ label, id, error, className = '', rightElement, required, ...props }) {
-  const isRequired = required || props.required;
-=======
-// Input dengan garis fokus teal & pesan error di bawah kolom
-export function Input({ label, id, error, className = '', rightElement, ...props }) {
+  const isRequired = Boolean(required);
   const errorId = id ? `${id}-error` : undefined;
->>>>>>> Stashed changes
   return (
     <div className="w-full">
       {label && (
         <label htmlFor={id} className="label flex items-center gap-1">
           <span>{label}</span>
-          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+          {isRequired && <span className="text-red-600 font-bold text-sm leading-none" aria-hidden="true">*</span>}
         </label>
       )}
       <div className="relative flex items-center">
         <input
           id={id}
-<<<<<<< Updated upstream
           required={isRequired}
-          className={`input ${rightElement ? 'pr-11' : ''} ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
-=======
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error && errorId ? errorId : undefined}
           className={`input ${rightElement ? 'pr-11' : ''} ${
             error ? 'border-red-500 focus:border-red-600 focus:ring-red-500/25' : ''
           } ${className}`}
->>>>>>> Stashed changes
           {...props}
         />
         {rightElement && (
@@ -233,37 +228,22 @@ export function Input({ label, id, error, className = '', rightElement, ...props
   );
 }
 
-<<<<<<< Updated upstream
-// Select
+// Select dengan ikon chevron, tanda wajib (*), & garis fokus teal
 export function Select({ label, id, error, children, className = '', required, ...props }) {
-  const isRequired = required || props.required;
+  const isRequired = Boolean(required);
+  const errorId = id ? `${id}-error` : undefined;
   return (
     <div className="w-full">
       {label && (
         <label htmlFor={id} className="label flex items-center gap-1">
           <span>{label}</span>
-          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+          {isRequired && <span className="text-red-600 font-bold text-sm leading-none" aria-hidden="true">*</span>}
         </label>
       )}
-      <select
-        id={id}
-        required={isRequired}
-        className={`input appearance-none ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
-        {...props}
-      >
-        {children}
-      </select>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
-=======
-// Select dengan ikon chevron & garis fokus teal
-export function Select({ label, id, error, children, className = '', ...props }) {
-  const errorId = id ? `${id}-error` : undefined;
-  return (
-    <div className="w-full">
-      {label && <label htmlFor={id} className="label">{label}</label>}
       <div className="relative">
         <select
           id={id}
+          required={isRequired}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error && errorId ? errorId : undefined}
           className={`input appearance-none pr-10 ${
@@ -284,40 +264,30 @@ export function Select({ label, id, error, children, className = '', ...props })
           <span>{error}</span>
         </p>
       )}
->>>>>>> Stashed changes
     </div>
   );
 }
 
-<<<<<<< Updated upstream
-// Textarea
+// Textarea dengan garis fokus teal, tanda wajib (*), & pesan error di bawah kolom
 export function Textarea({ label, id, error, className = '', required, ...props }) {
-  const isRequired = required || props.required;
-=======
-// Textarea dengan garis fokus teal & pesan error di bawah kolom
-export function Textarea({ label, id, error, className = '', ...props }) {
+  const isRequired = Boolean(required);
   const errorId = id ? `${id}-error` : undefined;
->>>>>>> Stashed changes
   return (
     <div className="w-full">
       {label && (
         <label htmlFor={id} className="label flex items-center gap-1">
           <span>{label}</span>
-          {isRequired && <span className="text-red-500 font-bold text-sm leading-none">*</span>}
+          {isRequired && <span className="text-red-600 font-bold text-sm leading-none" aria-hidden="true">*</span>}
         </label>
       )}
       <textarea
         id={id}
-<<<<<<< Updated upstream
         required={isRequired}
-        className={`input resize-y min-h-[90px] ${error ? 'border-red-500 focus:ring-red-500' : ''} ${className}`}
-=======
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error && errorId ? errorId : undefined}
         className={`input resize-y min-h-[90px] ${
           error ? 'border-red-500 focus:border-red-600 focus:ring-red-500/25' : ''
         } ${className}`}
->>>>>>> Stashed changes
         {...props}
       />
       {error && (

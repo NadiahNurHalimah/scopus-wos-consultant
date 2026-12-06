@@ -19,6 +19,11 @@ function publicUser(u) {
     email: u.email,
     whatsapp: u.whatsapp,
     institution: u.institution,
+    research_field: u.research_field || null,
+    is_available:
+      u.is_available !== undefined && u.is_available !== null
+        ? Boolean(Number(u.is_available))
+        : true,
     role: u.role,
   };
 }
@@ -91,6 +96,96 @@ async function me(req, res) {
   res.json({ user: publicUser(rows[0]) });
 }
 
+/**
+ * PATCH /api/auth/me
+ * Memperbarui profil pengguna login (name, whatsapp, institution, research_field, is_available).
+ */
+async function updateProfile(req, res) {
+  const userId = req.user.id;
+  const body = req.body || {};
+
+  const fields = [];
+  const params = [];
+
+  if (body.name !== undefined) {
+    const cleanName = String(body.name || '').trim();
+    if (cleanName.length < 2) {
+      return res.status(400).json({ message: 'Nama lengkap minimal 2 karakter' });
+    }
+    fields.push('name = ?');
+    params.push(cleanName.slice(0, 120));
+  }
+  if (body.whatsapp !== undefined) {
+    const cleanWa = body.whatsapp ? String(body.whatsapp).trim().slice(0, 30) : null;
+    fields.push('whatsapp = ?');
+    params.push(cleanWa);
+  }
+  if (body.institution !== undefined) {
+    const cleanInst = body.institution ? String(body.institution).trim().slice(0, 160) : null;
+    fields.push('institution = ?');
+    params.push(cleanInst);
+  }
+  if (body.research_field !== undefined) {
+    const cleanField = body.research_field ? String(body.research_field).trim().slice(0, 160) : null;
+    fields.push('research_field = ?');
+    params.push(cleanField);
+  }
+  if (body.is_available !== undefined) {
+    const availFlag =
+      body.is_available === false || body.is_available === 0 || body.is_available === '0' ? 0 : 1;
+    fields.push('is_available = ?');
+    params.push(availFlag);
+  }
+
+  if (fields.length === 0) {
+    return res.status(400).json({ message: 'Tidak ada perubahan profil yang dikirim' });
+  }
+
+  params.push(userId);
+  await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, params);
+
+  const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [userId]);
+  if (rows.length === 0) {
+    return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+  }
+
+  return res.json({
+    message: 'Profil berhasil diperbarui',
+    user: publicUser(rows[0]),
+  });
+}
+
+/**
+ * PATCH /api/auth/password
+ * Mengubah kata sandi akun yang sedang login.
+ */
+async function changePassword(req, res) {
+  const userId = req.user.id;
+  const { current_password, new_password } = req.body || {};
+
+  if (!current_password || !new_password) {
+    return res.status(400).json({ message: 'Kata sandi saat ini dan kata sandi baru wajib diisi' });
+  }
+  if (String(new_password).length < 8) {
+    return res.status(400).json({ message: 'Kata sandi baru minimal 8 karakter' });
+  }
+
+  const [rows] = await pool.query('SELECT id, password_hash FROM users WHERE id = ?', [userId]);
+  if (rows.length === 0) {
+    return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+  }
+
+  const valid = await bcrypt.compare(String(current_password), rows[0].password_hash);
+  if (!valid) {
+    return res.status(400).json({ message: 'Kata sandi saat ini tidak sesuai' });
+  }
+
+  const newHash = await bcrypt.hash(String(new_password), 10);
+  await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
+
+  return res.json({ message: 'Kata sandi berhasil diperbarui' });
+}
+
 async function forgotPassword(req, res) {
   const { email } = req.body || {};
   if (!email || !EMAIL_RE.test(email)) {
@@ -161,4 +256,12 @@ async function resetPassword(req, res) {
   res.json({ message: 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.' });
 }
 
-module.exports = { register, login, me, forgotPassword, resetPassword };
+module.exports = {
+  register,
+  login,
+  me,
+  updateProfile,
+  changePassword,
+  forgotPassword,
+  resetPassword,
+};

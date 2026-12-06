@@ -2,14 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  BookMarked,
+  BookOpenText,
+  Building2,
+  Calendar,
+  CalendarDays,
   ChevronDown,
+  ClipboardCheck,
+  ClipboardList,
   Crown,
+  FileSearch,
   GraduationCap,
+  Home,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Shield,
   User,
   UserCircle,
+  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { services as servicesApi } from '../lib/api';
@@ -39,14 +50,16 @@ export default function Navbar() {
 
   const [open, setOpen]                   = useState(false);
   const [servicesOpen, setServicesOpen]   = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
   const [mobileSvcOpen, setMobileSvcOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen]   = useState(false);
   const [serviceList, setServiceList]     = useState([]);
   const [activeKey, setActiveKey]         = useState('home');
   const [scrolled, setScrolled]           = useState(false);
 
-  const servicesRef = useRef(null);
-  const userMenuRef = useRef(null);
+  const servicesRef  = useRef(null);
+  const resourcesRef = useRef(null);
+  const userMenuRef  = useRef(null);
 
   const lang = i18n.language?.slice(0, 2) || 'id';
 
@@ -66,24 +79,57 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScrollShadow);
   }, []);
 
-  // Close dropdowns on outside click
+  // Close dropdowns on outside click or Escape key
   useEffect(() => {
     function handleClickOutside(e) {
       if (servicesRef.current && !servicesRef.current.contains(e.target)) {
         setServicesOpen(false);
       }
+      if (resourcesRef.current && !resourcesRef.current.contains(e.target)) {
+        setResourcesOpen(false);
+      }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
     }
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setServicesOpen(false);
+        setResourcesOpen(false);
+        setUserMenuOpen(false);
+        setOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
-  // Scroll spy for active menu on home page
+  // Scroll spy for active menu on home page & route-aware active key
   useEffect(() => {
+    setServicesOpen(false);
+    setResourcesOpen(false);
+    setUserMenuOpen(false);
+
     if (location.pathname !== '/') {
-      setActiveKey('');
+      if (location.pathname.startsWith('/program')) {
+        setActiveKey('programs');
+      } else if (location.pathname.startsWith('/referensi-paper')) {
+        setActiveKey('references');
+      } else if (location.pathname.startsWith('/artikel')) {
+        setActiveKey('articles');
+      } else if (location.pathname.startsWith('/kerjasama-kampus')) {
+        setActiveKey('institution_mou');
+      } else if (location.pathname.startsWith('/cek-paper')) {
+        setActiveKey('track_paper');
+      } else if (location.pathname.startsWith('/diagnosa')) {
+        setActiveKey('diagnosis');
+      } else {
+        setActiveKey('');
+      }
       return;
     }
 
@@ -120,6 +166,7 @@ export default function Navbar() {
     setActiveKey(key);
     setOpen(false);
     setServicesOpen(false);
+    setResourcesOpen(false);
     setMobileSvcOpen(false);
     const reduced =
       typeof window !== 'undefined' &&
@@ -139,22 +186,51 @@ export default function Navbar() {
     }
   }
 
-  const consultHref = user ? '/dashboard' : '/masuk';
   const isDashboard = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/profil');
 
-  const navItemClass = (key) =>
-    `inline-flex items-center gap-1 py-1.5 text-sm font-medium transition-colors duration-150 border-b-[2.5px] ${
-      activeKey === key
+  const navItemClass = (keyOrMatch) => {
+    const isActive =
+      typeof keyOrMatch === 'function' ? keyOrMatch(activeKey) : activeKey === keyOrMatch;
+    return `inline-flex items-center gap-1 py-1.5 text-[13.5px] xl:text-sm font-medium whitespace-nowrap transition-colors duration-150 border-b-[2.5px] ${
+      isActive
         ? 'text-navy font-bold border-teal'
         : 'text-slate-700 hover:text-navy border-transparent hover:border-teal/50'
     }`;
+  };
 
   const mobileNavItemClass = (key) =>
-    `inline-block px-3 py-2 text-sm font-medium transition-colors duration-150 border-b-[2.5px] ${
+    `inline-flex items-center gap-2 px-3 py-2 text-sm font-medium transition-colors duration-150 border-b-[2.5px] ${
       activeKey === key
         ? 'text-navy font-bold border-teal'
         : 'text-slate-700 hover:text-navy border-transparent'
     }`;
+
+  const consultantNavItems = [
+    {
+      to: '/dashboard',
+      label: t('nav.consultations'),
+      Icon: ClipboardList,
+      active: location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/konsultasi'),
+    },
+    {
+      to: '/dashboard/pesan',
+      label: t('nav.messages'),
+      Icon: MessageSquare,
+      active: location.pathname === '/dashboard/pesan',
+    },
+    {
+      to: '/dashboard/jadwal',
+      label: t('nav.schedule'),
+      Icon: Calendar,
+      active: location.pathname === '/dashboard/jadwal',
+    },
+    {
+      to: '/dashboard/pendapatan',
+      label: t('nav.earnings'),
+      Icon: Wallet,
+      active: location.pathname === '/dashboard/pendapatan',
+    },
+  ];
 
   const roleLabel =
     user?.role === 'owner'
@@ -175,48 +251,22 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
-<<<<<<< Updated upstream
           {/* Logo & Beranda (ketika di dashboard, Beranda berada langsung di kanan logo) */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <Link
               to="/"
-              className="flex items-center gap-2 min-h-[44px] shrink-0"
+              className="flex items-center gap-2.5 min-h-[44px] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-lg"
               onClick={() => goToSection('home', 'beranda')}
-=======
-          {/* Logo */}
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 min-h-[44px] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-lg"
-            onClick={() => goToSection('home', 'beranda')}
-          >
-            <img
-              src="/logo.png"
-              alt={SITE.name}
-              className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg object-contain"
-            />
-            <span className="font-heading font-bold text-navy text-sm leading-tight hidden lg:block">
-              Scientia
-              <br />
-              <span className="text-teal-dark text-xs font-semibold tracking-wide">Advantage</span>
-            </span>
-          </Link>
-
-          {/* Desktop nav: Beranda, Layanan (dropdown), Cara Kerja, FAQ, Kontak */}
-          <div className="hidden md:flex items-center gap-5 lg:gap-7">
-            <a
-              href="/#beranda"
-              onClick={(e) => { e.preventDefault(); goToSection('home', 'beranda'); }}
-              className={navItemClass('home')}
->>>>>>> Stashed changes
             >
               <img
                 src="/logo.png"
                 alt={SITE.name}
-                className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-white p-1 object-contain shadow-sm"
+                className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg object-contain"
               />
-              <span className="font-heading font-bold text-white text-sm leading-tight hidden lg:block">
-                Scientia<br />
-                <span className="text-gold text-xs font-normal">Advantage</span>
+              <span className="font-heading font-bold text-navy text-sm leading-tight hidden lg:block">
+                Scientia
+                <br />
+                <span className="text-teal-dark text-xs font-semibold tracking-wide">Advantage</span>
               </span>
             </Link>
 
@@ -225,102 +275,46 @@ export default function Navbar() {
               <Link
                 to="/"
                 onClick={() => goToSection('home', 'beranda')}
-                className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-sm font-medium text-white/90 hover:text-gold hover:bg-white/5 transition-colors border border-white/15"
+                className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-sm font-semibold text-navy hover:text-teal-dark hover:bg-teal-light/50 transition-colors duration-150 border border-slate-200"
               >
-                <svg
-                  className="w-4 h-4 text-gold shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-<<<<<<< Updated upstream
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                  />
-                </svg>
+                <Home className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
                 <span>{t('nav.home')}</span>
               </Link>
             )}
 
             {/* Navigasi khusus role PEMBIMBING di samping Beranda */}
             {isDashboard && user?.role === 'consultant' && (
-              <div className="hidden md:flex items-center gap-1 sm:gap-2 ml-1">
-                <Link
-                  to="/dashboard"
-                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                    location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/konsultasi')
-                      ? 'bg-gold/20 text-gold border border-gold/40'
-                      : 'text-white/80 hover:text-gold hover:bg-white/5'
-                  }`}
-                >
-                  <span>📋</span>
-                  <span>{t('nav.consultations')}</span>
-                </Link>
-                <Link
-                  to="/dashboard/pesan"
-                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                    location.pathname === '/dashboard/pesan'
-                      ? 'bg-gold/20 text-gold border border-gold/40'
-                      : 'text-white/80 hover:text-gold hover:bg-white/5'
-                  }`}
-                >
-                  <span>💬</span>
-                  <span>{t('nav.messages')}</span>
-                </Link>
-                <Link
-                  to="/dashboard/jadwal"
-                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                    location.pathname === '/dashboard/jadwal'
-                      ? 'bg-gold/20 text-gold border border-gold/40'
-                      : 'text-white/80 hover:text-gold hover:bg-white/5'
-                  }`}
-                >
-                  <span>🗓️</span>
-                  <span>{t('nav.schedule')}</span>
-                </Link>
-                <Link
-                  to="/dashboard/pendapatan"
-                  className={`inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                    location.pathname === '/dashboard/pendapatan'
-                      ? 'bg-gold/20 text-gold border border-gold/40'
-                      : 'text-white/80 hover:text-gold hover:bg-white/5'
-                  }`}
-                >
-                  <span>💰</span>
-                  <span>{t('nav.earnings')}</span>
-                </Link>
+              <div className="hidden md:flex items-center gap-1 sm:gap-1.5 ml-1">
+                {consultantNavItems.map(({ to, label, Icon, active }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    className={`inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors duration-150 border ${
+                      active
+                        ? 'bg-teal-light text-teal-dark border-teal/40'
+                        : 'text-slate-700 border-transparent hover:text-navy hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
 
-          {/* Desktop nav: hanya tampil saat di landing page (bukan dashboard) */}
+          {/* Desktop nav: 5 item ringkas & lega saat di halaman publik */}
           {!isDashboard && (
-            <div className="hidden md:flex items-center gap-5 lg:gap-7">
+            <div className="hidden lg:flex items-center lg:gap-5 xl:gap-6">
               <a
                 href="/#beranda"
                 onClick={(e) => { e.preventDefault(); goToSection('home', 'beranda'); }}
                 className={navItemClass('home')}
               >
-                <svg
-                  className="w-4 h-4 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                  />
-                </svg>
-                <span>{t('nav.home')}</span>
+                {t('nav.home')}
               </a>
 
-              {/* Layanan with dropdown */}
+              {/* Layanan + Kerja Sama Kampus dropdown */}
               <div
                 ref={servicesRef}
                 className="relative"
@@ -330,38 +324,28 @@ export default function Navbar() {
                 <div className="flex items-center">
                   <a
                     href="/#layanan"
-=======
-                  <span>{t('nav.services')}</span>
-                  <ChevronDown
->>>>>>> Stashed changes
                     onClick={(e) => {
                       e.preventDefault();
                       goToSection('services', 'layanan');
                     }}
-<<<<<<< Updated upstream
-                    className={navItemClass('services')}
+                    className={navItemClass((k) => k === 'services' || k === 'institution_mou')}
                   >
                     <span>{t('nav.services')}</span>
-                    <svg
+                    <ChevronDown
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
                         setServicesOpen((v) => !v);
                       }}
-                      className={`w-4 h-4 transition-transform duration-200 ${servicesOpen ? 'rotate-180' : ''}`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
+                      className={`w-4 h-4 text-teal-dark transition-transform duration-150 ${servicesOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
                   </a>
                 </div>
 
                 {servicesOpen && (
-                  <div className="absolute left-0 top-full pt-2 w-64 z-50">
-                    <div className="bg-white rounded-xl shadow-xl border border-gray-100 py-2 overflow-hidden">
+                  <div className="absolute left-0 top-full pt-2 w-72 z-50">
+                    <div className="bg-white rounded-xl shadow-xl border border-slate-200/80 py-1.5 overflow-hidden animate-fade-in">
                       {serviceList.length > 0 ? (
                         serviceList.slice(0, 6).map((svc) => (
                           <a
@@ -371,84 +355,135 @@ export default function Navbar() {
                               e.preventDefault();
                               goToSection('services', 'layanan');
                             }}
-                            className="block px-4 py-2.5 text-xs sm:text-sm text-navy hover:bg-cream hover:text-gold transition-colors"
+                            className="block px-4 py-2 text-xs sm:text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
                           >
                             {lang === 'en' ? svc.name_en : svc.name_id}
                           </a>
                         ))
                       ) : (
-=======
-                    className={`w-4 h-4 text-teal-dark transition-transform duration-150 ${servicesOpen ? 'rotate-180' : ''}`}
-                    aria-hidden="true"
-                  />
-                </a>
-              </div>
-
-              {servicesOpen && (
-                <div className="absolute left-0 top-full pt-2 w-64 z-50">
-                  <div className="bg-white rounded-xl shadow-xl border border-slate-200/80 py-1.5 overflow-hidden animate-fade-in">
-                    {serviceList.length > 0 ? (
-                      serviceList.slice(0, 6).map((svc) => (
->>>>>>> Stashed changes
                         <a
                           href="/#layanan"
                           onClick={(e) => {
                             e.preventDefault();
                             goToSection('services', 'layanan');
                           }}
-<<<<<<< Updated upstream
-                          className="block px-4 py-2.5 text-sm text-navy hover:bg-cream hover:text-gold transition-colors"
-=======
-                          className="block px-4 py-2.5 text-xs sm:text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
->>>>>>> Stashed changes
+                          className="block px-4 py-2 text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
                         >
                           {t('nav.all_services')}
                         </a>
-<<<<<<< Updated upstream
                       )}
-                    </div>
-=======
-                      ))
-                    ) : (
-                      <a
-                        href="/#layanan"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          goToSection('services', 'layanan');
+
+                      <div className="border-t border-slate-100 my-1.5" />
+
+                      <Link
+                        to="/kerjasama-kampus"
+                        onClick={() => {
+                          setServicesOpen(false);
+                          setOpen(false);
                         }}
-                        className="block px-4 py-2.5 text-sm text-navy font-medium hover:bg-teal-light/60 hover:text-teal-dark transition-colors duration-150"
+                        className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-teal-light/60 transition-colors duration-150 group"
                       >
-                        {t('nav.all_services')}
-                      </a>
-                    )}
->>>>>>> Stashed changes
+                        <span className="w-7 h-7 rounded-lg bg-teal-light text-teal-dark flex items-center justify-center shrink-0 mt-0.5">
+                          <Building2 className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-navy group-hover:text-teal-dark leading-tight">
+                            {t('nav.institution_mou')}
+                          </span>
+                          <span className="block text-[11px] text-slate-600 mt-0.5 leading-snug">
+                            {t('nav.institution_mou_desc')}
+                          </span>
+                        </span>
+                      </Link>
+                    </div>
                   </div>
                 )}
               </div>
 
-              <a
-                href="/#cara-kerja"
-                onClick={(e) => { e.preventDefault(); goToSection('how', 'cara-kerja'); }}
-                className={navItemClass('how')}
+              <Link
+                to="/program"
+                onClick={() => setOpen(false)}
+                className={navItemClass('programs')}
               >
-                {t('nav.how')}
-              </a>
+                {t('nav.programs')}
+              </Link>
 
-              <a
-                href="/#faq"
-                onClick={(e) => { e.preventDefault(); goToSection('faq', 'faq'); }}
-                className={navItemClass('faq')}
+              {/* Edukasi dropdown (Referensi Paper & Artikel) */}
+              <div
+                ref={resourcesRef}
+                className="relative"
+                onMouseEnter={() => setResourcesOpen(true)}
+                onMouseLeave={() => setResourcesOpen(false)}
               >
-                {t('nav.faq')}
-              </a>
+                <button
+                  type="button"
+                  onClick={() => setResourcesOpen((v) => !v)}
+                  aria-expanded={resourcesOpen}
+                  className={navItemClass((k) => k === 'references' || k === 'articles')}
+                >
+                  <span>{t('nav.resources')}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-teal-dark transition-transform duration-150 ${resourcesOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
 
-              <a
-                href="/#kontak"
-                onClick={(e) => { e.preventDefault(); goToSection('contact', 'kontak'); }}
-                className={navItemClass('contact')}
+                {resourcesOpen && (
+                  <div className="absolute left-0 top-full pt-2 w-72 z-50">
+                    <div className="bg-white rounded-xl shadow-xl border border-slate-200/80 py-2 overflow-hidden animate-fade-in">
+                      <Link
+                        to="/referensi-paper"
+                        onClick={() => {
+                          setResourcesOpen(false);
+                          setOpen(false);
+                        }}
+                        className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-teal-light/60 transition-colors duration-150 group"
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-teal-light text-teal-dark flex items-center justify-center shrink-0 mt-0.5">
+                          <BookMarked className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-navy group-hover:text-teal-dark leading-tight">
+                            {t('nav.references')}
+                          </span>
+                          <span className="block text-[11px] text-slate-600 mt-0.5 leading-snug">
+                            {t('nav.resources_references_desc')}
+                          </span>
+                        </span>
+                      </Link>
+
+                      <Link
+                        to="/artikel"
+                        onClick={() => {
+                          setResourcesOpen(false);
+                          setOpen(false);
+                        }}
+                        className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-teal-light/60 transition-colors duration-150 group"
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-teal-light text-teal-dark flex items-center justify-center shrink-0 mt-0.5">
+                          <BookOpenText className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-navy group-hover:text-teal-dark leading-tight">
+                            {t('nav.articles')}
+                          </span>
+                          <span className="block text-[11px] text-slate-600 mt-0.5 leading-snug">
+                            {t('nav.resources_articles_desc')}
+                          </span>
+                        </span>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                to="/cek-paper"
+                onClick={() => setOpen(false)}
+                className={navItemClass('track_paper')}
               >
-                {t('nav.contact')}
-              </a>
+                {t('nav.track_paper')}
+              </Link>
             </div>
           )}
 
@@ -537,31 +572,22 @@ export default function Navbar() {
               </Link>
             )}
 
-<<<<<<< Updated upstream
-            {/* Primary CTA: Konsultasi Sekarang (disembunyikan di dashboard) */}
+            {/* CTA Diagnosa Gratis (navy agar tidak menyaingi 1 tombol emas Hero) */}
             {!isDashboard && (
               <Link
-                to={consultHref}
-                className="btn-gold !py-2 !px-3 sm:!px-4 !text-xs !min-h-[38px] whitespace-nowrap shrink-0"
+                to="/diagnosa"
+                className="btn-primary !py-2 !px-3 sm:!px-4 !text-xs !min-h-[38px] whitespace-nowrap shrink-0"
               >
-                {t('nav.consult_now')}
+                <ClipboardCheck className="w-3.5 h-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
+                <span>{t('nav.free_diagnosis')}</span>
               </Link>
             )}
-=======
-            {/* Tombol akses cepat Konsultasi Sekarang (navy tegas di navbar putih; tidak menyaingi tombol emas Hero) */}
-            <Link
-              to={consultHref}
-              className="btn-primary !py-2 !px-3 sm:!px-4 !text-xs !min-h-[38px] whitespace-nowrap shrink-0"
-            >
-              {t('nav.consult_now')}
-            </Link>
->>>>>>> Stashed changes
 
             {/* Mobile hamburger */}
             <button
               type="button"
               onClick={() => setOpen(!open)}
-              className="md:hidden text-navy p-2 rounded-lg min-h-[40px] min-w-[40px] flex flex-col gap-1.5 items-center justify-center shrink-0 hover:bg-slate-100 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              className="lg:hidden text-navy p-2 rounded-lg min-h-[40px] min-w-[40px] flex flex-col gap-1.5 items-center justify-center shrink-0 hover:bg-slate-100 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
               aria-label={t('nav.menu_aria')}
               aria-expanded={open}
             >
@@ -574,159 +600,154 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         {open && (
-          <div className="md:hidden border-t border-slate-200 py-4 space-y-1 animate-fade-in bg-white">
-            <div>
-              <a
-                href="/#beranda"
-                onClick={(e) => { e.preventDefault(); goToSection('home', 'beranda'); }}
-                className={`${mobileNavItemClass('home')} inline-flex items-center gap-2`}
-              >
-                <svg
-                  className="w-4 h-4 text-gold shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
+          <div className="lg:hidden border-t border-slate-200 py-4 space-y-1 animate-fade-in bg-white max-h-[calc(100vh-4rem)] overflow-y-auto">
+            {!isDashboard && (
+              <div>
+                <a
+                  href="/#beranda"
+                  onClick={(e) => { e.preventDefault(); goToSection('home', 'beranda'); }}
+                  className={mobileNavItemClass('home')}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                  />
-                </svg>
-                <span>{t('nav.home')}</span>
-              </a>
-            </div>
-
-<<<<<<< Updated upstream
-            {/* Menu landing page disembunyikan di dashboard */}
-            {isDashboard && user?.role === 'consultant' && (
-              <div className="space-y-1 py-1 px-3 border-b border-white/10 mb-2">
-                <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1">
-                  Menu Pembimbing
-                </p>
-                <Link
-                  to="/dashboard"
-                  onClick={() => setOpen(false)}
-                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
-                    location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/konsultasi')
-                      ? 'text-gold bg-white/10 font-bold'
-                      : 'text-white/80 hover:text-gold'
-                  }`}
-                >
-                  📋 {t('nav.consultations')}
-                </Link>
-                <Link
-                  to="/dashboard/pesan"
-                  onClick={() => setOpen(false)}
-                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
-                    location.pathname === '/dashboard/pesan'
-                      ? 'text-gold bg-white/10 font-bold'
-                      : 'text-white/80 hover:text-gold'
-                  }`}
-                >
-                  💬 {t('nav.messages')}
-                </Link>
-                <Link
-                  to="/dashboard/jadwal"
-                  onClick={() => setOpen(false)}
-                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
-                    location.pathname === '/dashboard/jadwal'
-                      ? 'text-gold bg-white/10 font-bold'
-                      : 'text-white/80 hover:text-gold'
-                  }`}
-                >
-                  🗓️ {t('nav.schedule')}
-                </Link>
-                <Link
-                  to="/dashboard/pendapatan"
-                  onClick={() => setOpen(false)}
-                  className={`block px-3 py-2 rounded-lg text-sm font-medium ${
-                    location.pathname === '/dashboard/pendapatan'
-                      ? 'text-gold bg-white/10 font-bold'
-                      : 'text-white/80 hover:text-gold'
-                  }`}
-                >
-                  💰 {t('nav.earnings')}
-                </Link>
+                  <Home className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                  <span>{t('nav.home')}</span>
+                </a>
               </div>
             )}
 
+            {/* Menu khusus pembimbing saat di dashboard */}
+            {isDashboard && user?.role === 'consultant' && (
+              <div className="space-y-1 py-2 px-3 border-b border-slate-200 mb-2">
+                <p className="text-[11px] uppercase font-bold text-slate-600 tracking-wider mb-1">
+                  Menu Pembimbing
+                </p>
+                {consultantNavItems.map(({ to, label, Icon, active }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={() => setOpen(false)}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 ${
+                      active
+                        ? 'bg-teal-light text-teal-dark font-bold'
+                        : 'text-navy hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {/* Menu landing page disembunyikan saat di dashboard */}
             {!isDashboard && (
               <>
                 {/* Mobile Layanan dropdown */}
                 <div>
-                  <div className="flex items-center justify-between pr-3">
-=======
-            {/* Mobile Layanan dropdown */}
-            <div>
-              <div className="flex items-center justify-between pr-2">
-                <a
-                  href="/#layanan"
-                  onClick={(e) => { e.preventDefault(); goToSection('services', 'layanan'); }}
-                  className={mobileNavItemClass('services')}
-                >
-                  {t('nav.services')}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setMobileSvcOpen((v) => !v)}
-                  className="p-2 text-slate-600 hover:text-teal-dark transition-colors duration-150 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                  aria-label={t('nav.services')}
-                  aria-expanded={mobileSvcOpen}
-                >
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform duration-150 ${mobileSvcOpen ? 'rotate-180' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-              {mobileSvcOpen && serviceList.length > 0 && (
-                <div className="pl-5 pr-3 py-1 space-y-1 border-l-2 border-teal/50 ml-3">
-                  {serviceList.slice(0, 6).map((svc) => (
->>>>>>> Stashed changes
+                  <div className="flex items-center justify-between pr-2">
                     <a
                       href="/#layanan"
                       onClick={(e) => { e.preventDefault(); goToSection('services', 'layanan'); }}
-<<<<<<< Updated upstream
                       className={mobileNavItemClass('services')}
-=======
-                      className="block py-2 text-xs text-slate-700 hover:text-teal-dark font-medium transition-colors duration-150"
->>>>>>> Stashed changes
                     >
                       {t('nav.services')}
                     </a>
                     <button
                       type="button"
                       onClick={() => setMobileSvcOpen((v) => !v)}
-                      className="p-2 text-white/70 hover:text-gold"
+                      className="p-2 text-slate-600 hover:text-teal-dark transition-colors duration-150 min-h-[40px] min-w-[40px] flex items-center justify-center"
                       aria-label={t('nav.services')}
+                      aria-expanded={mobileSvcOpen}
                     >
-                      <svg
-                        className={`w-4 h-4 transition-transform duration-200 ${mobileSvcOpen ? 'rotate-180' : ''}`}
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-150 ${mobileSvcOpen ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                   {mobileSvcOpen && serviceList.length > 0 && (
-                    <div className="pl-6 pr-3 py-1 space-y-1 border-l border-white/10 ml-3">
+                    <div className="pl-5 pr-3 py-1 space-y-1 border-l-2 border-teal/50 ml-3">
                       {serviceList.slice(0, 6).map((svc) => (
                         <a
                           key={svc.id}
                           href="/#layanan"
                           onClick={(e) => { e.preventDefault(); goToSection('services', 'layanan'); }}
-                          className="block py-2 text-xs text-white/70 hover:text-gold transition-colors"
+                          className="block py-2 text-xs text-slate-700 hover:text-teal-dark font-medium transition-colors duration-150"
                         >
                           {lang === 'en' ? svc.name_en : svc.name_id}
                         </a>
                       ))}
                     </div>
                   )}
+                </div>
+
+                <div>
+                  <Link
+                    to="/kerjasama-kampus"
+                    onClick={() => setOpen(false)}
+                    className={mobileNavItemClass('institution_mou')}
+                  >
+                    <Building2 className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                    <span>{t('nav.institution_mou')}</span>
+                  </Link>
+                </div>
+
+                <div>
+                  <Link
+                    to="/program"
+                    onClick={() => setOpen(false)}
+                    className={mobileNavItemClass('programs')}
+                  >
+                    <CalendarDays className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                    <span>{t('nav.programs')}</span>
+                  </Link>
+                </div>
+
+                <div className="pt-2">
+                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {t('nav.resources')}
+                  </p>
+                  <div>
+                    <Link
+                      to="/referensi-paper"
+                      onClick={() => setOpen(false)}
+                      className={mobileNavItemClass('references')}
+                    >
+                      <BookMarked className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                      <span>{t('nav.references')}</span>
+                    </Link>
+                  </div>
+                  <div>
+                    <Link
+                      to="/artikel"
+                      onClick={() => setOpen(false)}
+                      className={mobileNavItemClass('articles')}
+                    >
+                      <BookOpenText className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                      <span>{t('nav.articles')}</span>
+                    </Link>
+                  </div>
+                </div>
+
+                <div>
+                  <Link
+                    to="/cek-paper"
+                    onClick={() => setOpen(false)}
+                    className={mobileNavItemClass('track_paper')}
+                  >
+                    <FileSearch className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                    <span>{t('nav.track_paper')}</span>
+                  </Link>
+                </div>
+
+                <div>
+                  <Link
+                    to="/diagnosa"
+                    onClick={() => setOpen(false)}
+                    className={mobileNavItemClass('diagnosis')}
+                  >
+                    <ClipboardCheck className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                    <span>{t('nav.free_diagnosis')}</span>
+                  </Link>
                 </div>
 
                 <div>

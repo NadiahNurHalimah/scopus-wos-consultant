@@ -20,12 +20,8 @@ function validate(form) {
 export default function RegisterPage() {
   const { t } = useTranslation();
   const { register } = useAuth();
-<<<<<<< Updated upstream
+  const toast = useToast();
   const navigate = useNavigate();
-=======
-  const toast        = useToast();
-  const navigate     = useNavigate();
->>>>>>> Stashed changes
 
   const [form, setForm] = useState({ name: '', email: '', password: '', whatsapp: '', institution: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -65,8 +61,8 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-cream flex items-center justify-center px-4 py-24">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-cream px-4 pt-28 pb-16">
+      <div className="w-full max-w-md mx-auto">
         <div className="text-center mb-7">
           <Link to="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded-xl">
             <img src="/logo.png" alt="Scientia Advantage" className="h-20 w-auto object-contain mx-auto mb-4" />

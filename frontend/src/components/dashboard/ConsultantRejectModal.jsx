@@ -42,17 +42,17 @@ export default function ConsultantRejectModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <p className="text-sm text-gray-600 mb-1">
+          <p className="text-sm text-slate-600 mb-1">
             {t('consultant.reject_modal_desc')}
           </p>
-          <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200 text-xs text-gray-700 font-medium">
+          <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 text-xs text-slate-700 font-medium">
             <p className="font-bold text-navy">{consultation.code}</p>
             <p className="truncate">{consultation.manuscript_title}</p>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
             {t('consultant.reject_reason_label')} <span className="text-red-500">*</span>
           </label>
           <Textarea
@@ -68,7 +68,7 @@ export default function ConsultantRejectModal({
           {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/80">
           <Button
             type="button"
             variant="secondary"

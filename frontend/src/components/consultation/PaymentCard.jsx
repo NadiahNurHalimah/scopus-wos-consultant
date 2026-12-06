@@ -1,7 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  CreditCard,
+  FileDown,
+  FileText,
+} from 'lucide-react';
 import { settings as settingsApi, payments as paymentApi, ApiError } from '../../lib/api';
-import { PaymentStatusBadge, Button } from '../ui';
+import { useToast } from '../../context/ToastContext';
+import { PaymentStatusBadge, Button, Spinner } from '../ui';
 
 function formatCurrency(num) {
   if (num === null || num === undefined) return '-';
@@ -18,6 +28,7 @@ export default function PaymentCard({
   onPaymentUpdated,
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [bankInfo, setBankInfo] = useState(null);
   const [copied, setCopied] = useState(false);
   const [proofFile, setProofFile] = useState(null);
@@ -25,6 +36,7 @@ export default function PaymentCard({
   const [uploadErr, setUploadErr] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [downloadingProof, setDownloadingProof] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const proofRef = useRef(null);
 
   const payment = consultation.latest_payment;
@@ -43,6 +55,7 @@ export default function PaymentCard({
     if (!text) return;
     navigator.clipboard.writeText(text);
     setCopied(true);
+    toast.success(t('payment.copied'));
     setTimeout(() => setCopied(false), 2000);
   }
 
@@ -75,11 +88,14 @@ export default function PaymentCard({
       fd.append('file', proofFile);
       await paymentApi.uploadProof(consultation.id, fd);
       setUploadSuccess(t('payment.proof_success'));
+      toast.success(t('payment.proof_success'));
       setProofFile(null);
       if (proofRef.current) proofRef.current.value = '';
       if (onPaymentUpdated) onPaymentUpdated();
     } catch (err) {
-      setUploadErr(err instanceof ApiError ? err.message : t('common.error'));
+      const msg = err instanceof ApiError ? err.message : t('common.error');
+      setUploadErr(msg);
+      toast.error(msg);
     } finally {
       setUploading(false);
     }
@@ -97,54 +113,89 @@ export default function PaymentCard({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : t('common.error'));
+      toast.error(err instanceof ApiError ? err.message : t('common.error'));
     } finally {
       setDownloadingProof(false);
     }
   }
 
+  async function downloadInvoice() {
+    if (!payment?.id) return;
+    setDownloadingInvoice(true);
+    try {
+      const blob = await paymentApi.downloadInvoice(payment.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoice_${consultation.code || payment.id}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(t('docs.invoice_downloaded'));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t('common.error'));
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
+
   const pStatus = payment?.status || 'pending';
+  const hasProof = Boolean(payment?.proof_path);
+  const displayStatus = pStatus === 'pending' && hasProof ? 'awaiting' : pStatus;
   const isPaid = pStatus === 'paid' || payment?.is_paid;
 
   // ─── Tampilan KHUSUS KONSULTAN / PEMBIMBING ───────────────────────────────
   // Konsultan hanya melihat status (Lunas / Belum), tanpa rincian nominal pembayaran klien.
   if (isConsultant) {
     return (
-      <div className="card !p-5 bg-white border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="card !p-5 bg-white border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ${
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               isPaid
-                ? 'bg-emerald-50 text-emerald-600'
-                : 'bg-amber-50 text-amber-600'
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-amber-50 text-amber-700'
             }`}
           >
-            {isPaid ? '✅' : '💳'}
+            {isPaid ? (
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            ) : (
+              <CreditCard className="w-5 h-5" aria-hidden="true" />
+            )}
           </div>
           <div>
             <h3 className="font-heading font-bold text-sm text-navy">
               Status Administrasi Pembayaran
             </h3>
-            <p className="text-gray-400 text-xs">
+            <p className="text-slate-600 text-xs">
               Dikelola secara langsung oleh tim administrasi Scientia Advantage.
             </p>
           </div>
         </div>
 
         <span
-          className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
             isPaid
               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-              : 'bg-amber-100 text-amber-800 border border-amber-300'
+              : 'bg-amber-100 text-amber-900 border border-amber-300'
           }`}
         >
-          {isPaid ? '✓ Pembayaran LUNAS' : '⏳ Menunggu Konfirmasi Bayar'}
+          {isPaid ? (
+            <>
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Pembayaran LUNAS</span>
+            </>
+          ) : (
+            <>
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Menunggu Konfirmasi Bayar</span>
+            </>
+          )}
         </span>
       </div>
     );
   }
 
-  // ─── Tampilan KLIEN & ADMIN ───────────────────────────────────────────────
+  // ─── Tampilan KLIEN, ADMIN & OWNER ────────────────────────────────────────
   const showUpload =
     currentUserRole === 'client' &&
     consultation.status !== 'cancelled' &&
@@ -152,23 +203,37 @@ export default function PaymentCard({
     (pStatus === 'pending' || pStatus === 'rejected');
 
   return (
-    <div className="card !p-5 sm:!p-6 bg-white border border-gray-100 shadow-sm space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-3">
+    <div id="payment-section" className="card !p-5 sm:!p-6 bg-white border border-slate-200/80 shadow-sm space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3">
         <div>
           <h2 className="font-heading font-bold text-navy text-base sm:text-lg flex items-center gap-2">
-            <span>💳</span>
+            <CreditCard className="w-5 h-5 text-teal-dark shrink-0" aria-hidden="true" />
             <span>{t('payment.title')}</span>
           </h2>
-          <p className="text-gray-500 text-xs mt-0.5">{t('payment.subtitle')}</p>
+          <p className="text-slate-600 text-xs mt-0.5">{t('payment.subtitle')}</p>
         </div>
-        <PaymentStatusBadge status={pStatus} label={t(`payment.status_${pStatus}`)} />
+        <PaymentStatusBadge status={displayStatus} label={t(`payment.status_${displayStatus}`)} />
       </div>
+
+      {/* Info: Bukti Transfer Sudah Diterima & Sedang Diverifikasi Manual oleh Admin */}
+      {pStatus === 'pending' && hasProof && (
+        <div
+          role="status"
+          className="bg-sky-50 border border-sky-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-sky-900"
+        >
+          <Clock className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5 leading-relaxed">
+            <p className="font-bold text-navy">{t('payment.awaiting_verification_banner_title')}</p>
+            <p className="text-sky-900/90">{t('payment.awaiting_verification_banner_desc')}</p>
+          </div>
+        </div>
+      )}
 
       {/* Rincian Tagihan */}
       {payment && (
-        <div className="bg-cream rounded-xl p-4 grid sm:grid-cols-3 gap-3 text-center sm:text-left">
+        <div className="bg-cream rounded-xl p-4 grid sm:grid-cols-3 gap-3 text-center sm:text-left border border-cream-dark">
           <div>
-            <span className="text-xs text-gray-400 font-semibold uppercase">
+            <span className="text-xs text-slate-600 font-semibold uppercase">
               {t('payment.base_amount')}
             </span>
             <p className="text-navy font-semibold text-sm mt-0.5">
@@ -176,18 +241,18 @@ export default function PaymentCard({
             </p>
           </div>
           <div>
-            <span className="text-xs text-gray-400 font-semibold uppercase">
+            <span className="text-xs text-slate-600 font-semibold uppercase">
               {t('payment.unique_code')}
             </span>
-            <p className="text-navy font-mono font-semibold text-sm mt-0.5">
+            <p className="text-teal-dark font-mono font-semibold text-sm mt-0.5">
               +{payment.unique_code}
             </p>
           </div>
           <div>
-            <span className="text-xs text-gray-400 font-semibold uppercase">
+            <span className="text-xs text-slate-600 font-semibold uppercase">
               {t('payment.total_amount')}
             </span>
-            <p className="text-navy font-heading font-bold text-lg text-gold mt-0.5">
+            <p className="font-heading font-extrabold text-lg text-teal-dark mt-0.5">
               {formatCurrency(payment.amount)}
             </p>
           </div>
@@ -196,22 +261,36 @@ export default function PaymentCard({
 
       {/* Petunjuk Rekening Bank */}
       {pStatus !== 'paid' && bankInfo && (
-        <div className="bg-navy/5 border border-navy/10 rounded-xl p-4 space-y-3">
+        <div className="bg-teal-light/40 border border-teal/25 rounded-xl p-4 space-y-3">
           <p className="text-xs text-navy font-medium">{t('payment.instruction')}</p>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-lg p-3 border border-navy/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-lg p-3 border border-slate-200/80">
             <div>
-              <span className="text-xs text-gray-400 font-bold uppercase">{bankInfo.bank_name}</span>
+              <span className="text-xs text-slate-600 font-bold uppercase">
+                {bankInfo.bank || bankInfo.bank_name}
+              </span>
               <p className="font-mono font-bold text-navy text-base tracking-wider mt-0.5">
                 {bankInfo.account_number}
               </p>
-              <span className="text-xs text-gray-500">a.n. {bankInfo.account_holder}</span>
+              <span className="text-xs text-slate-600">
+                a.n. {bankInfo.account_name || bankInfo.account_holder}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => handleCopy(bankInfo.account_number)}
-              className="btn-gold !py-1.5 !px-3 !text-xs self-start sm:self-auto shrink-0"
+              className="btn-secondary !py-1.5 !px-3 !text-xs !min-h-[38px] self-start sm:self-auto shrink-0"
             >
-              {copied ? `✓ ${t('payment.copied')}` : t('payment.copy')}
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-teal-dark" aria-hidden="true" />
+                  <span>{t('payment.copied')}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('payment.copy')}</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -219,30 +298,57 @@ export default function PaymentCard({
 
       {/* Catatan Penolakan (bila ada) */}
       {payment?.reject_note && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800">
           <span className="font-bold">Alasan Penolakan: </span>
           {payment.reject_note}
         </div>
       )}
 
-      {/* Tombol Unduh Bukti */}
-      {payment?.proof_path && (
-        <div className="flex items-center gap-3 pt-1">
-          <span className="text-xs text-gray-500">Bukti Pembayaran:</span>
-          <button
+      {/* Tombol Unduh Invoice PDF & Bukti Transfer */}
+      {payment?.id && (
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <Button
             type="button"
-            onClick={downloadProof}
-            disabled={downloadingProof}
-            className="text-xs font-semibold text-navy hover:text-gold flex items-center gap-1 underline transition-colors"
+            variant="secondary"
+            onClick={downloadInvoice}
+            disabled={downloadingInvoice}
+            className="!py-1.5 !px-3.5 !text-xs !min-h-[38px]"
           >
-            📄 {downloadingProof ? 'Mengunduh...' : 'Unduh Bukti Transfer'}
-          </button>
+            {downloadingInvoice ? (
+              <>
+                <Spinner size="sm" />
+                <span>{t('docs.downloading_invoice')}</span>
+              </>
+            ) : (
+              <>
+                <FileDown className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+                <span>{t('docs.download_invoice')}</span>
+              </>
+            )}
+          </Button>
+
+          {payment?.proof_path && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={downloadProof}
+              disabled={downloadingProof}
+              className="!py-1.5 !px-3.5 !text-xs !min-h-[38px]"
+            >
+              {downloadingProof ? (
+                <Spinner size="sm" />
+              ) : (
+                <FileText className="w-4 h-4 text-teal-dark shrink-0" aria-hidden="true" />
+              )}
+              <span>{downloadingProof ? 'Mengunduh...' : 'Unduh Bukti Transfer'}</span>
+            </Button>
+          )}
         </div>
       )}
 
       {/* Form Upload Bukti Transfer */}
       {showUpload && (
-        <form onSubmit={submitProof} className="pt-2 border-t border-gray-100 space-y-3">
+        <form onSubmit={submitProof} className="pt-3 border-t border-slate-200/80 space-y-3">
           <h3 className="font-heading font-semibold text-navy text-sm">
             {payment?.proof_path ? t('payment.reupload_proof_title') : t('payment.upload_proof_title')}
           </h3>
@@ -253,7 +359,7 @@ export default function PaymentCard({
               type="file"
               accept=".jpg,.jpeg,.png,.pdf"
               onChange={(e) => pickProof(e.target.files[0])}
-              className="text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-navy/10 file:text-navy hover:file:bg-navy/20 cursor-pointer"
+              className="text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-light file:text-teal-dark hover:file:bg-teal/20 cursor-pointer"
             />
             <Button
               type="submit"
@@ -265,10 +371,10 @@ export default function PaymentCard({
             </Button>
           </div>
 
-          <p className="text-[11px] text-gray-400">{t('payment.proof_desc')}</p>
+          <p className="text-[11px] text-slate-600">{t('payment.proof_desc')}</p>
 
-          {uploadErr && <p className="text-xs text-red-600 font-medium">{uploadErr}</p>}
-          {uploadSuccess && <p className="text-xs text-green-600 font-medium">{uploadSuccess}</p>}
+          {uploadErr && <p className="text-xs text-red-700 font-medium">{uploadErr}</p>}
+          {uploadSuccess && <p className="text-xs text-emerald-700 font-medium">{uploadSuccess}</p>}
         </form>
       )}
     </div>
